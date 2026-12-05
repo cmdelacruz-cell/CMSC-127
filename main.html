@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="stylesheet" href="css/style.css">
+  <title>Log In & Sign Up</title>
+</head>
+<body>
+  <div class="auth-card" id="authCard">
+
+    <form class="form-panel" onsubmit="event.preventDefault(); alert('Signed in!');">
+      <h2>Log In</h2>
+      <input type="text" placeholder="ID" required />
+      <input type="password" placeholder="Password" required />
+      <input type="email" placeholder="Email" required />
+      <button class="btn-primary" type="submit">Log In</button>
+    </form>
+
+    <form class="form-panel" onsubmit="event.preventDefault(); alert('Account created!');">
+      <h2>Sign Up</h2>
+      <input type="text" placeholder="Full Name" required />
+      <input type="email" placeholder="Email" required />
+      <input type="password" placeholder="Password" required />
+      <button class="btn-primary" type="submit">Sign Up</button>
+    </form>
+
+    
+    <div class="overlay-panel">
+      <h2 id="overlayTitle">Looking for a new home?</h2>
+      <p id="overlayText">New here? Create an account to get started.</p>
+      <button class="btn-ghost" id="toggleBtn" type="button">Create Account</button>
+    </div>
+  </div>
+
+  <script>
+    const authCard = document.getElementById("authCard");
+    const toggleBtn = document.getElementById("toggleBtn");
+    const overlayTitle = document.getElementById("overlayTitle");
+    const overlayText = document.getElementById("overlayText");
+
+    toggleBtn.addEventListener("click", () => {
+      const isSignUp = authCard.classList.toggle("signup-mode");
+      if (isSignUp) {
+        overlayTitle.textContent = "";
+        overlayText.textContent = "Already have an account? Log in instead.";
+        toggleBtn.textContent = "Sign In";
+      } else {
+        overlayTitle.textContent = "Looking for a new home?";
+        overlayText.textContent = "New here? Create an account to get started.";
+        toggleBtn.textContent = "Create Account";
+      }
+    });
+  </script>
+</body>
+</html>

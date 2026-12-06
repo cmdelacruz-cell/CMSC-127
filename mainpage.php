@@ -313,7 +313,7 @@
         id="search-input"
         type="search"
         placeholder="Search by location or ID"
-        aria-label="Search by location or ID"
+        aria-label="Search by location or ID
         autocomplete="off"
       />
       <button type="submit" class="search-btn">Search</button>

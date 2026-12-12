@@ -13,8 +13,11 @@ if (!$conn) {
 $edit_data = null;
 $error_msg = "";
 
+
 // create function
+// Add transaction and optionally register a new client
 if (isset($_POST['add'])) {
+
     $listing_id      = $_POST['listing_id'];
     $client_id       = $_POST['client_id'];
     $agent_id        = $_POST['agent_id'];
@@ -24,16 +27,104 @@ if (isset($_POST['add'])) {
     $closing_date    = !empty($_POST['closing_date']) ? $_POST['closing_date'] : null;
     $deal_status     = $_POST['deal_status'];
 
-    $stmt = mysqli_prepare($conn, "INSERT INTO transactions (listing_id, client_id, agent_id, final_price, commission_rate, contract_date, closing_date, deal_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
-    mysqli_stmt_bind_param($stmt, "iiiddsss", $listing_id, $client_id, $agent_id, $final_price, $commission_rate, $contract_date, $closing_date, $deal_status);
+    mysqli_begin_transaction($conn);
+    $save_ok = true;
 
-    if (mysqli_stmt_execute($stmt)) {
-        header("Location: Transactions.php?msg=added");
-        exit();
-    } else {
-        $error_msg = "Add failed: " . mysqli_error($conn);
+    // Register a new client if "+ Add New Client" was selected
+    if ($client_id === 'new') {
+
+        $first_name  = trim($_POST['new_c_first_name'] ?? '');
+        $last_name   = trim($_POST['new_c_last_name'] ?? '');
+        $contact_num = trim($_POST['new_c_contact_num'] ?? '');
+        $email       = trim($_POST['new_c_email'] ?? '');
+        $client_type = trim($_POST['new_client_type'] ?? '');
+
+        if ($first_name === '' || $last_name === '' || $client_type === '') {
+            $error_msg = "Please complete the required client details.";
+            $save_ok = false;
+        }
+
+        if ($save_ok) {
+            $client_stmt = mysqli_prepare(
+                $conn,
+                "INSERT INTO client
+                (c_first_name, c_last_name, c_contact_num, c_email, client_type, agent_id)
+                VALUES (?, ?, ?, ?, ?, ?)"
+            );
+
+            if ($client_stmt) {
+                mysqli_stmt_bind_param(
+                    $client_stmt,
+                    "sssssi",
+                    $first_name,
+                    $last_name,
+                    $contact_num,
+                    $email,
+                    $client_type,
+                    $agent_id
+                );
+
+                if (mysqli_stmt_execute($client_stmt)) {
+                    // Retrieve the newly created client ID
+                    $client_id = mysqli_insert_id($conn);
+                } else {
+                    $error_msg = "Client registration failed: " . mysqli_stmt_error($client_stmt);
+                    $save_ok = false;
+                }
+
+                mysqli_stmt_close($client_stmt);
+            } else {
+                $error_msg = "Client query failed: " . mysqli_error($conn);
+                $save_ok = false;
+            }
+        }
     }
-    mysqli_stmt_close($stmt);
+
+    // Save the transaction after the client is successfully registered
+    if ($save_ok) {
+
+        $stmt = mysqli_prepare(
+            $conn,
+            "INSERT INTO transactions
+            (listing_id, client_id, agent_id, final_price, commission_rate,
+             contract_date, closing_date, deal_status)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
+        );
+
+        if ($stmt) {
+            mysqli_stmt_bind_param(
+                $stmt,
+                "iiiddsss",
+                $listing_id,
+                $client_id,
+                $agent_id,
+                $final_price,
+                $commission_rate,
+                $contract_date,
+                $closing_date,
+                $deal_status
+            );
+
+            if (mysqli_stmt_execute($stmt)) {
+                mysqli_commit($conn);
+                header("Location: Transactions.php?msg=added");
+                exit();
+            } else {
+                $error_msg = "Transaction failed: " . mysqli_stmt_error($stmt);
+                $save_ok = false;
+            }
+
+            mysqli_stmt_close($stmt);
+        } else {
+            $error_msg = "Transaction query failed: " . mysqli_error($conn);
+            $save_ok = false;
+        }
+    }
+
+    // Undo the client insertion if saving the transaction fails
+    if (!$save_ok) {
+        mysqli_rollback($conn);
+    }
 }
 
 // Edit or update function
@@ -326,6 +417,72 @@ $transactions = mysqli_fetch_all($trans_res, MYSQLI_ASSOC);
       gap: 0.4rem;
       vertical-align: middle;
     }
+
+    .modal {
+      display: none;
+      position: fixed;
+      z-index: 1000;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.6);
+      justify-content: center;
+      align-items: center;
+     }
+
+    .modal-content {
+      background: var(--surface);
+      padding: 25px;
+      border-radius: 15px;
+      width: 90%;
+      max-width: 450px;
+      max-height: 85vh;
+      overflow-y: auto;
+    }
+
+    .modal-content input,
+    .modal-content select {
+      margin-bottom: 15px;
+      border-radius: 10 px;
+    }
+
+    .modal-content button {
+      display: inline-block;
+      padding: 0.65rem 1.1rem;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      text-decoration: none;
+      border: none;
+      cursor: pointer;
+      background-color: #ed8ab7;
+    }
+
+    .modal-content button:hover {
+      background-color: #571030;
+    }
+
+    .modal-content {
+    position: absolute;
+    }
+
+  .close-modal {
+      position: absolute;
+      top: 12px;
+      right: 15px;
+      background: transparent !important;
+      border: none !important;
+      color: #ed8ab7;
+      font-size: 28px;
+      font-weight: normal;
+      cursor: pointer;
+      padding: 0 !important;
+      line-height: 1;
+      width: auto;
+  }
+
+  .close-modal:hover {
+      background: transparent !important;
+      color: #db2777;
+  }
   </style>
 </head>
 <body>
@@ -372,12 +529,71 @@ $transactions = mysqli_fetch_all($trans_res, MYSQLI_ASSOC);
         <div class="form-grid">
           <div>
             <label>Listing</label>
-                <input type = number name = "listing_id" required />
+              <select name="listing_id" required>
+                <option value="">-- Select Listing --</option>
+                <?php foreach ($listings_list as $l): ?>
+                  <option value="<?php echo $l['listing_id']; ?>"<?php echo ($edit_data && $edit_data['listing_id'] == $l['listing_id']) ? 'selected' : ''; ?>>
+                    #<?php echo htmlspecialchars($l['listing_id']) . " - " .
+                                htmlspecialchars($l['property_type'] ?? 'Property') . " (" .
+                                htmlspecialchars($l['listing_type'] ?? 'Listing') . ")";
+                      ?>
+                  </option>
+              <?php endforeach; ?>
+            </select>
           </div>
+
 
           <div>
             <label>Client</label>
-              <input type = number name = "client_id" required />
+              <select name="client_id" id="client_id" required>
+                <option value="">-- Select Client --</option>
+
+                <?php foreach ($clients_list as $c): ?>
+                    <option value="<?php echo $c['client_id']; ?>"
+                        <?php echo ($edit_data && $edit_data['client_id'] == $c['client_id']) ? 'selected' : ''; ?>>
+
+                        #<?php echo htmlspecialchars($c['client_id'] . ' - ' . $c['c_first_name'] . ' ' . $c['c_last_name']); ?>
+
+                    </option>
+                <?php endforeach; ?>
+                <option value="new">+ Add New Client</option>
+            </select>
+          </div>
+
+          <!--Form for add new client-->
+          <div id="newClientModal" class="modal">
+            <div class="modal-content">
+                <button type="button" class="close-modal" onclick="closeClientModal()">
+                    &times;
+                </button>
+
+                <h2>Register New Client</h2>
+
+                <label>First Name</label>
+                <input type="text" name="new_c_first_name">
+
+                <label>Last Name</label>
+                <input type="text" name="new_c_last_name">
+
+                <label>Contact Number</label>
+                <input type="text" name="new_c_contact_num">
+
+                <label>Email</label>
+                <input type="email" name="new_c_email">
+
+                <label>Client Type</label>
+                <select name="new_client_type">
+                    <option value="">-- Select Type --</option>
+                    <option value="Exclusive">Exclusive</option>
+                    <option value="Non-Exclusive">Non-Exclusive</option>
+                </select>
+
+                <div class="modal-actions">
+                  <button type="button" onclick="submitTransaction()">
+                      Done
+                  </button>
+                </div>
+            </div>
           </div>
 
           <div>
@@ -426,7 +642,9 @@ $transactions = mysqli_fetch_all($trans_res, MYSQLI_ASSOC);
             <button type="submit" name="update" class="btn btn-primary">Update Transaction</button>
             <a href="Transactions.php" class="btn btn-secondary">Cancel</a>
           <?php else: ?>
-            <button type="submit" name="add" class="btn btn-primary">Save Transaction</button>
+          <button type="submit" name="add" id="saveTransactionBtn" class="btn btn-primary">
+              Save Transaction
+          </button>
           <?php endif; ?>
         </div>
       </form>
@@ -492,5 +710,38 @@ $transactions = mysqli_fetch_all($trans_res, MYSQLI_ASSOC);
       </div>
     </section>
   </main>
+  
+  <!--JS for the Add Client popup-->
+  <script>
+    const transactionForm = document.querySelector('form');
+    const clientDropdown = document.getElementById('client_id');
+    const clientModal = document.getElementById('newClientModal');
+    const saveButton = document.getElementById('saveTransactionBtn');
+
+    let clientDetailsConfirmed = false;
+
+    // Check when Save Transaction is clicked
+    transactionForm.addEventListener('submit', function(event) {
+
+        if (clientDropdown.value === 'new' && !clientDetailsConfirmed) {
+            event.preventDefault();
+            clientModal.style.display = 'flex';
+        }
+
+    });
+
+    // Close the popup without submitting
+    function closeClientModal() {
+        clientModal.style.display = 'none';
+    }
+
+    // Continue submitting after clicking Done
+    function submitTransaction() {
+        clientDetailsConfirmed = true;
+        clientModal.style.display = 'none';
+
+        transactionForm.requestSubmit(saveButton);
+    }
+  </script>
 </body>
 </html>

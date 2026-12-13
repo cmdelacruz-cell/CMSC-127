@@ -13,29 +13,6 @@
 
     $message = "";
 
-    if (isset($_POST['submit_listing'])) {
-        $property_type   = $_POST['property_type'];
-        $listing_type = $_POST['listing_type'];
-        $city    = $_POST['city'];
-        $street_number    = $_POST['street_number'];
-        $price = $_POST['price'];
-        $postal_code = $_POST['postal_code'];
-        $size = $_POST['size'];
-        $availability = $_POST['availability'];
-        $year_built = $_POST['year_built'];
-
-        $stmt = $conn->prepare("INSERT INTO listings(listing_type) VALUES (?)");
-        $stmt->bind_param("s", $listing_type);
-
-        $stmt = $conn->prepare("INSERT INTO property_info(property_type, city, street_number, price, size, postal_code, availability, year_built) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
-        $stmt->bind_param("ssiiiisi", $property_type, $city, $street_number, $price, $size, $postal_code, $availability, $year_built);
-
-        if ($stmt->execute()) {
-            $message = "<p style='color: #86efac; margin-bottom: 1rem;'>Viewing appointment requested successfully!</p>";
-        } else {
-            $message = "<p style='color: #fda4af; margin-bottom: 1rem;'>Error saving viewing: " . htmlspecialchars($stmt->error) . "</p>";
-        }
-    }
 ?>
 
 <!DOCTYPE html>
@@ -67,6 +44,7 @@
                 line-height: 1.5;
                 font-family: 'Geneva', -apple-system, Verdana, Geneva, Tahoma, sans-serif;
             }
+
             .navbar {
                 display: flex;
                 align-items: center;
@@ -110,9 +88,19 @@
                 border-radius: 999px;
                 background: var(--accent-soft);
                 border: 1px solid rgba(225, 29, 72, 0.35);
-                color: #fda4af;
+                text-decoration: none;
                 font-size: 0.8rem;
                 margin-bottom: 0.75rem;
+            }
+
+            .redpill a{
+                color: #fda4af;
+                text-decoration: none;
+            }
+
+            .redpill a:hover{
+                color: #fdd3d8;
+                text-decoration: none;
             }
 
             .bluepill {
@@ -120,10 +108,19 @@
                 padding: 0.3rem 0.85rem;
                 border-radius: 999px;
                 background: var(--accent-softblue);
-                border: 1px solid lightskyblue;
-                color: #a4cffd;
+                border: 1px solid rgba(1, 119, 255, 0.35);
                 font-size: 0.8rem;
                 margin-bottom: 0.75rem;
+            }
+
+            .bluepill a{
+                color: #8bc3ff;
+                text-decoration: none;
+            }
+
+            .bluepill a:hover{
+                color: #c3e0ff;
+                text-decoration: none;
             }
 
             h1 {
@@ -190,6 +187,7 @@
                 outline: none;
                 border-color: var(--accent-hover);
             }
+
             .rectangle{
                 flex-direction: column;
                 background-color:  color-mix(in hsl shorter hue, rebeccapurple 25%, black 75%);
@@ -200,6 +198,7 @@
                 border-radius: 15px;
                 overflow: hidden;
             }
+
             .listings {
                 max-width: 850px;
                 margin: 2.5rem auto;
@@ -244,16 +243,18 @@
                 height: 450px;
                 margin-top: 0;
                 padding: 1rem;
-                background-image: url('railingsknoxbuilding.jpg'); /* placeholder */ 
+                background-image: url('railingsknoxbuilding.jpg');
+                -webkit-mask-image: linear-gradient(black, transparent);
+                mask-image: linear-gradient (black, transparent);
             }
             .info{
-                width: 60%;
                 padding: 15px;
             }
             .property{
                 font-weight:bold;
                 color: white;
             }
+
             .details{
                 color: gray;
             }
@@ -287,12 +288,6 @@
                 border: 10px;
             }
 
-            a{
-                text-decoration: none;
-            }
-
-
-
     </style>
     </head>
     <body>
@@ -302,20 +297,20 @@
             </a>
             <ul class="nav-links">
             <li><a href="mainpage.php">Home</a></li>
-            <li><a class="active" href="listing.php">Listing</a></li>
+            <li><a class="active" href="listings.php">Listing</a></li>
             <li><a href="Viewing.php">Viewing</a></li>
             <li><a href="profile.php">Profile</a></li>
             </ul>
         </nav>
 
         <main class="listings">
-            <h2><a class="gotoproperty" href="listings.php">Back to Listings</a></h2>
+            <h1 class="title">Property Details</h1>
             <?php
                 echo "<div class='rectangle'>";
                     echo "<div class='preview'>";
-                        echo "<h3 class='property'>" . htmlspecialchars($speclist['property_type']) . " Property, " . htmlspecialchars($speclist['city']) . ", St. " . htmlspecialchars($speclist['street_number']) . "</h3>";
                     echo "</div>";
                     echo "<div class='info'>";
+                        echo "<h2 class='property'>" . htmlspecialchars($speclist['property_type']) . " Property, " . htmlspecialchars($speclist['city']) . ", St. " . htmlspecialchars($speclist['street_number']) . "</h2>";
                         echo "<p class='details'>Listing ID: " . htmlspecialchars($speclist['listing_id']) . "</p>";
                         echo "<p class='details'>Agent ID: " . htmlspecialchars($speclist['agent_id']) . "</p>";
                         echo "<p class='details'>Property ID: " . htmlspecialchars($speclist['property_id']) . "</p>";
@@ -324,6 +319,6 @@
                 echo "</div>";
             ?>
 
-            <span class="redpill"><a class="nav-links"href="editlisting.php">Edit Listing</a></span>
-            <span class="redpill"><a class="nav-links"href="deletelisting.php">Delete Listing</a></span>
+            <span class="bluepill"><a href="editlisting.php?property_id=<?php echo $speclist['property_id']; ?>">Edit Listing</a></span>
+            <span class="redpill"><a href="deletelisting.php">Delete Listing</a></span>
             

@@ -224,13 +224,12 @@
 </head>
 <body>
   <nav class="navbar">
-    <a class="brand" href="mainpage.html">
-      <span>BALAY</span>
-    </a>
+    <a class="brand" href="mainpage.php">Balay</a>
+
     <ul class="nav-links">
-      <li><a href="mainpage.html">Home</a></li>
-      <li><a href="listing.html">Listing</a></li>
-      <li><a href="viewing.html">Viewing</a></li>
+      <li><a href="mainpage.php">Home</a></li>
+      <li><a href="Listings.php">Listing</a></li>
+      <li><a href="Viewing.php">Viewing</a></li>
       <li><a class="active" href="profile.html">Profile</a></li>
     </ul>
   </nav>

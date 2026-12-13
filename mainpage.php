@@ -13,7 +13,10 @@
   <title>Home — Search &amp; Explore</title>
   <style>
     :root {
-      --bg-stage: #15171b;
+      background-image: url('BACKDROP.png');
+      background-repeat: no-repeat;
+      background-attachment: fixed;
+      background-size: cover;
       --card-white: #ffffff;
       --accent-start: #ea2252;
       --accent-end: #b80f39;

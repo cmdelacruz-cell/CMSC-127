@@ -33,17 +33,17 @@
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>Listings - Balay</title>
         <style>
-            :root{
-                --bg: #0c0a0d;
-                --surface: #151118;
-                --surface-2: #1d1722;
-                --border: rgba(255, 255, 255, 0.1);
-                --text: #f9fafb;
-                --muted: #9ca3af;
-                --accent: #be123c;
-                --accent-hover: #e11d48;
-                --accent-soft: rgba(190, 18, 60, 0.16);
-                }
+            :root {
+      --bg: #f5f0e6;
+       --surface: #fffdf8;
+            --surface-2: #f4eee3;
+            --border: #e3d8c7;
+            --text: #3e352b;
+            --muted: #887b6c;
+            --accent: #8b7355;
+            --accent-hover: #6f5a42;
+            --accent-soft: #eee5d7;
+}
 
             * { box-sizing: border-box; margin: 0; padding: 0; }
 

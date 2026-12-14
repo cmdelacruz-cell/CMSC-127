@@ -54,41 +54,30 @@
                 font-family: 'Geneva', -apple-system, Verdana, Geneva, Tahoma, sans-serif;
             }
             .navbar {
-                display: flex;
-                align-items: center;
-                justify-content: space-between;
-                padding: 1rem 2rem;
-                border-bottom: 1px solid var(--border);
-                background: rgba(12, 10, 13, 0.85);
-                backdrop-filter: blur(10px);
-            }
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 1rem 2rem;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      }
 
-            .brand {
-                display: flex;
-                align-items: center;
-                gap: 0.6rem;
-                font-weight: 700;
-                font-size: 1.1rem;
-                text-decoration: none;
-                color: var(--text);
-            }
+    .brand {
+      font-weight: 700;
+      font-size: 1.1rem;
+      text-decoration: none;
+      color: var(--text);
+    }
 
-            .nav-links {
-                display: flex;
-                gap: 1.5rem;
-                list-style: none;
-                font-size: 0.92rem;
-            }
+    .nav-links {
+      display: flex;
+      gap: 1.5rem;
+      list-style: none;
+      font-size: 0.92rem;
+    }
 
-            .nav-links a {
-                color: var(--muted);
-                text-decoration: none;
-            }
-
-            .nav-links a.active,
-            .nav-links a:hover {
-                color: var(--text);
-            }
+    .nav-links a { color: var(--muted); text-decoration: none; }
+    .nav-links a.active, .nav-links a:hover { color: var(--text); }
 
             .pill {
                 display: inline-block;

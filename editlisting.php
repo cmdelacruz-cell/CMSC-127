@@ -12,16 +12,27 @@
     $speclist = $result->fetch_assoc();
     $message = "";
 
-    if (isset($_POST['delete_listing'])) {
-        $id = (int)$_POST['property_id'];
+    if (isset($_POST['update_listing'])) {
+        $property_type   = $_POST['property_type'];
+        $listing_type = $_POST['listing_type'];
+        $city    = $_POST['city'];
+        $street_number    = $_POST['street_number'];
+        $price = $_POST['price'];
+        $postal_code = $_POST['postal_code'];
+        $size = $_POST['size'];
+        $availability = $_POST['availability'];
+        $year_built = $_POST['year_built'];
 
-        $stmt = $conn->prepare("DELETE FROM property_info WHERE property_id = ?");
-        $stmt->bind_param("i", $id);
+        $stmt = $conn->prepare("UPDATE listings SET listing_type = ? WHERE property_id = $list_id");
+        $stmt->bind_param("s", $listing_type);
 
-        if ($stmt->execute() && $stmt->affected_rows > 0) {
-            $message = "<p style='color: #86efac; margin-bottom: 1rem;'>Deleted successfully!</p>";
+        $stmt = $conn->prepare("UPDATE property_info SET property_type =?, city =? , street_number =?, price =?, size =?, postal_code =?, availability =?, year_built =? WHERE property_id = $list_id");
+        $stmt->bind_param("ssiiiisi", $property_type, $city, $street_number, $price, $size, $postal_code, $availability, $year_built);
+
+        if ($stmt->execute()) {
+            $message = "<p style='color: #86efac; margin-bottom: 1rem;'>Viewing appointment requested successfully!</p>";
         } else {
-            $message = "<p style='color: #fda4af; margin-bottom: 1rem;'>Error or listing not found.</p>";
+            $message = "<p style='color: #fda4af; margin-bottom: 1rem;'>Error saving viewing: " . htmlspecialchars($stmt->error) . "</p>";
         }
     }
 ?>
@@ -33,17 +44,18 @@
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
         <title>Listings - Balay</title>
         <style>
-            :root {
-            --bg: #f5f0e6;
-           --surface: #fffdf8;
-            --surface-2: #f4eee3;
-            --border: #e3d8c7;
-            --text: #3e352b;
-            --muted: #887b6c;
-            --accent: #8b7355;
-            --accent-hover: #6f5a42;
-            --accent-soft: #eee5d7;
-}
+            :root{
+                --bg: #0c0a0d;
+                --surface: #151118;
+                --surface-2: #1d1722;
+                --border: rgba(255, 255, 255, 0.1);
+                --text: #f9fafb;
+                --muted: #9ca3af;
+                --accent: #be123c;
+                --accent-hover: #e11d48;
+                --accent-soft: rgba(190, 18, 60, 0.16);
+                }
+
             * { box-sizing: border-box; margin: 0; padding: 0; }
 
             body{
@@ -54,30 +66,41 @@
                 font-family: 'Geneva', -apple-system, Verdana, Geneva, Tahoma, sans-serif;
             }
             .navbar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 1rem 2rem;
-      border-bottom: 1px solid var(--border);
-      background: var(--surface);
-      }
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                padding: 1rem 2rem;
+                border-bottom: 1px solid var(--border);
+                background: rgba(12, 10, 13, 0.85);
+                backdrop-filter: blur(10px);
+            }
 
-    .brand {
-      font-weight: 700;
-      font-size: 1.1rem;
-      text-decoration: none;
-      color: var(--text);
-    }
+            .brand {
+                display: flex;
+                align-items: center;
+                gap: 0.6rem;
+                font-weight: 700;
+                font-size: 1.1rem;
+                text-decoration: none;
+                color: var(--text);
+            }
 
-    .nav-links {
-      display: flex;
-      gap: 1.5rem;
-      list-style: none;
-      font-size: 0.92rem;
-    }
+            .nav-links {
+                display: flex;
+                gap: 1.5rem;
+                list-style: none;
+                font-size: 0.92rem;
+            }
 
-    .nav-links a { color: var(--muted); text-decoration: none; }
-    .nav-links a.active, .nav-links a:hover { color: var(--text); }
+            .nav-links a {
+                color: var(--muted);
+                text-decoration: none;
+            }
+
+            .nav-links a.active,
+            .nav-links a:hover {
+                color: var(--text);
+            }
 
             .pill {
                 display: inline-block;
@@ -202,6 +225,7 @@
                 background: var(--surface-2); 
             }
 
+
             .preview{
                 width: 40%;
                 margin-right: auto;  
@@ -259,19 +283,69 @@
             </ul>
         </nav>
 
-
         <main class="listings">
-            <h1 class="title">Delete Listing?</h1>
+        <h1 class="title">Edit Listing</h1>
 
-            <div class="card">
-                <form method="POST" action="deletelisting.php">
-                    <input type="hidden" name="property_id" value="<?= $property_id ?>">
-                    <?= $message ?>
-                    <button class="btn-primary" type="submit" name="delete_listing">Confirm Delete</button>
-                    <button class="btn-secondary" type="button" onclick="window.location.href='listing-indiv.php?property_id=<?= $list_id ?>';">Cancel</button>
-                </form>
-            </div>
+        <div class="grid">
+            <section class="card">
+                <?php echo $message; ?>
+                    <h2 class="title">Add Changes</h2>
+                    <form method="POST" action="editlisting.php">
+                        <div>
+                        <div class="form-row">
+                            <div>
+                            <label for="propertytype">Property Type</label>
+                            <input id="propertytype" name="property_type" type="text" value= "<?= htmlspecialchars($speclist['property_type']?? ''); ?>" />
+                            </div>
+                            <div>
+                            <label for="listingtype">Listing Type</label>
+                            <input id="listingtype" name="listing_type" type="text" value= "<?= htmlspecialchars($speclist['listing_type']?? ''); ?>" />
+                            </div>
+                            </div>
+                        </div>
+
+                        <div class="form-row3">
+                            <div class="field">
+                            <label for="cityInput">City</label>
+                            <input id="cityInput" name="city" type="text" value= "<?= htmlspecialchars($speclist['city']?? ''); ?>" />
+                            </div>
+                            <div class="field">
+                            <label for="streetnum">Postal Code</label>
+                            <input id="postalInput" name="postal_code" type="text" value= "<?= htmlspecialchars($speclist['postal_code']?? ''); ?>" />
+                            </div>
+                            <div class="field">
+                            <label for="streetnum">Street Number</label>
+                            <input id="streetnum" name="street_number" type="text" value= "<?= htmlspecialchars($speclist['street_number']?? ''); ?>" />
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div>
+                            <label for="yearbuilt">Year Built</label>
+                            <input id="yearbuilt" name="year_built" type="text" value= "<?= htmlspecialchars($speclist['year_built']?? ''); ?>" />
+                            </div>
+                            <div>
+                            <label for="sizeInpput">Size</label>
+                            <input id="sizeInput" name="size" type="text" value= "<?= htmlspecialchars($speclist['size'] ?? ''); ?>" />
+                            </div>
+                        </div>
+
+                        <div class="field">
+                            <label for="priceInput">Price</label>
+                            <input id="priceInput" name="price" type="text" value= "<?= htmlspecialchars($speclist['price'] ?? ''); ?>" />
+                        </div>
+
+                        <div class="field">
+                            <label for="availInput">Availability</label>
+                            <input id="availINput" name="availability" type="text" value= "<?= htmlspecialchars($speclist['availability'] ?? '') ?>" />
+                        </div>
+
+                        <button class="btn-primary" type="submit" name="update_listing">Update Listing</button>
+                        <button class="btn-secondary" type="button" onclick="window.location.href='listing-indiv.php?property_id=<?= $list_id ?>';">Cancel Edit</button>
+                        </div>
+                    </form>
+                </section>
+            </div> 
         </main>
-    
     </body>
 </html>

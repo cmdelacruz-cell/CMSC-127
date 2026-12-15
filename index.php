@@ -1,3 +1,15 @@
+<?php
+  session_start();
+
+  if (isset($_SESSION['success'])) {
+      echo "<div class='success-message'>"
+          . htmlspecialchars($_SESSION['success'])
+          . "</div>";
+
+      unset($_SESSION['success']);
+  }
+?>  
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -9,10 +21,15 @@
 <body>
   <div class="auth-card" id="authCard">
 
+  <?php if (!empty($success)): ?>
+    <div class="success-message">
+        <?= htmlspecialchars($success) ?>
+    </div>
+  <?php endif; ?> 
+
   <!--Log-in Form-->
   <form class="form-panel" action="login.php" method="POST">  
     <h2>Log In</h2>
-    <input type="text" placeholder="ID" required />
     <input type="email" placeholder="Email" required />
     <input type="password" placeholder="Password" required />
     <button class="btn-primary" type="submit">Log In</button>
@@ -29,8 +46,22 @@
       <select id="account_type" name="account_type" required>
           <option value="" disabled selected>Select Account Type</option>
           <option value="agent">Agent</option>
-          <option value="buyer">Client</option>
-      </select>    
+          <option value="client">Client</option>
+      </select>
+
+      <!--Client Type Field-->    
+    <select id="client_type" type="text" name="client_type" placeholder="Client Type" style="display:none;">
+      <option value="" disabled selected>Select Account Type</option>
+      <option value="exclusive">Exclusive</option>
+      <option value="non-exclusive">Non-Exclusive</option>
+    </select>
+
+    <!--Agent Option-->    
+    <select id="agent" type="text" name="agent" placeholder="Agent" style="display:none;">
+      <option value="" disabled selected>Select Agent</option>
+      <?php include 'agents.php'; ?>
+    </select>
+
     <input type="password" name="password" placeholder="Password" required />
     <button class="btn-primary" type="submit" name="signup">Sign Up</button>
   </form>
@@ -42,7 +73,14 @@
   </div>
 </div>
 
+
   <script>
+    const registrationSuccess = <?php echo json_encode(!empty($success)); ?>;
+
+    if (registrationSuccess) {
+        authCard.classList.remove("signup-mode");
+    }
+
     const authCard = document.getElementById("authCard");
     const toggleBtn = document.getElementById("toggleBtn");
     const overlayTitle = document.getElementById("overlayTitle");
@@ -60,6 +98,20 @@
         toggleBtn.textContent = "Create Account";
       }
     });
+
+    const accountType = document.getElementById("account_type");
+    
+    //Client Type Field    
+    const client_type = document.getElementById("client_type");
+    const agent = document.getElementById("agent");
+    accountType.addEventListener("change", function() {
+      client_type.style.display = "none";
+      agent.style.display = "none";
+      if (this.value === "client") {
+        client_type.style.display = "block";
+        agent.style.display = "block";
+      }
+   });
   </script>
 </body>
 </html>

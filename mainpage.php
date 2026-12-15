@@ -22,7 +22,7 @@
       --accent-end: #b80f39;
       --text-dark: #111827;
       --text-light: #f9fafb;
-      --text-muted: #9ca3af;
+      --text-muted: #9ca3af;;
       --border-subtle: rgba(255, 255, 255, 0.12);
       --focus-ring: rgba(234, 34, 82, 0.35);
     }
@@ -284,7 +284,7 @@
   <header class="site-header">
     <div class="header-inner">
       <a href="#" class="brand">
-        <span>BALAY</span>
+        <span>BALAY</span=\?
       </a>
 
       <nav aria-label="Primary Navigation">
@@ -299,8 +299,8 @@
       </nav>
 
       <div class="header-actions">
-        <a href="login.html" class="btn-ghost">Log In</a>
-        <a href="login.html" class="btn-crimson">Create Account</a>
+        <a href="login.php" class="btn-ghost">Log In</a>
+        <a href="login.php" class="btn-crimson">Create Account</a>
       </div>
     </div>
   </header>

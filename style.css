@@ -3,6 +3,7 @@
   box-sizing: border-box;
   font-family: 'Inter', -apple-system, Verdana, Geneva, Tahoma, sans-serif;
 }
+
 body {
   margin: 0;
   min-height: 100vh;
@@ -82,4 +83,14 @@ body {
 
 .auth-card.signup-mode .overlay-panel {
   transform: translateX(-100%);
+}
+
+.form-panel select {
+  padding: 11px 14px;
+  border: 1px solid #d4d4d8;
+  border-radius: 8px;
+  font-size: 14px;
+  background: #fff;
+  width: 100%;
+  cursor: pointer;
 }

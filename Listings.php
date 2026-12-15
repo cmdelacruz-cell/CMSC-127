@@ -40,7 +40,7 @@
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Listings - Balay</title>
+        <title>Listings - BALAY</title>
         <style>
             :root{
                 --bg: #0c0a0d;
@@ -266,22 +266,23 @@
                 font-style:var(--accent-hover);
             }
 
+            .header-actions {
+                display: flex;
+                align-items: center;
+                gap: 12px;
+            }
 
 
     </style>
     </head>
     <body>
         <nav class="navbar">
-            <a class="brand" href="mainpage.php">
-                <span>Balay</span>
+            <a class="brand" href="index.php">
+                <span>BALAY</span>
             </a>
-            <ul class="nav-links">
-            <li><a href="mainpage.php">Home</a></li>
-            <li><a class="active" href="listing.php">Listing</a></li>
-            <li><a href="Viewing.php">Viewing</a></li>
-            <li><a href="profile.php">Profile</a></li>
-            </ul>
+            <?php include 'link.php'; ?>
         </nav>
+        <?php include 'header-actions.php'; ?>
 
         <main class="listings">
             <h1>Listings</h1>

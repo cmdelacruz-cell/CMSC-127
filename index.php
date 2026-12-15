@@ -1,117 +1,316 @@
 <?php
   session_start();
+?>
 
-  if (isset($_SESSION['success'])) {
-      echo "<div class='success-message'>"
-          . htmlspecialchars($_SESSION['success'])
-          . "</div>";
-
-      unset($_SESSION['success']);
-  }
-?>  
 
 <!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <link rel="stylesheet" href="style.css">
-  <title>Log In & Sign Up</title>
-</head>
-<body>
-  <div class="auth-card" id="authCard">
-
-  <?php if (!empty($success)): ?>
-    <div class="success-message">
-        <?= htmlspecialchars($success) ?>
-    </div>
-  <?php endif; ?> 
-
-  <!--Log-in Form-->
-  <form class="form-panel" action="login.php" method="POST">  
-    <h2>Log In</h2>
-    <input type="email" placeholder="Email" required />
-    <input type="password" placeholder="Password" required />
-    <button class="btn-primary" type="submit">Log In</button>
-  </form>
-
-  <!--Sign-up Form-->
-  <form class="form-panel" action="signup.php" method="POST">
-    <h2>Sign Up</h2>
-    <input type="text" name="first_name" placeholder="First Name" required />
-    <input type="text" name="last_name" placeholder="Last Name" required />
-    <input type="email" name="email" placeholder="Email" required />
-    <input type="number" name="contact_number" placeholder="Contact Number" required />
-      <!-- Account Type Dropdown -->
-      <select id="account_type" name="account_type" required>
-          <option value="" disabled selected>Select Account Type</option>
-          <option value="agent">Agent</option>
-          <option value="client">Client</option>
-      </select>
-
-      <!--Client Type Field-->    
-    <select id="client_type" type="text" name="client_type" placeholder="Client Type" style="display:none;">
-      <option value="" disabled selected>Select Account Type</option>
-      <option value="exclusive">Exclusive</option>
-      <option value="non-exclusive">Non-Exclusive</option>
-    </select>
-
-    <!--Agent Option-->    
-    <select id="agent" type="text" name="agent" placeholder="Agent" style="display:none;">
-      <option value="" disabled selected>Select Agent</option>
-      <?php include 'agents.php'; ?>
-    </select>
-
-    <input type="password" name="password" placeholder="Password" required />
-    <button class="btn-primary" type="submit" name="signup">Sign Up</button>
-  </form>
-
-  <div class="overlay-panel">
-    <h2 id="overlayTitle">Looking for a new home?</h2>
-    <p id="overlayText">New here? Create an account to get started.</p>
-    <button class="btn-ghost" id="toggleBtn" type="button">Create Account</button>
-  </div>
-</div>
-
-
-  <script>
-    const registrationSuccess = <?php echo json_encode(!empty($success)); ?>;
-
-    if (registrationSuccess) {
-        authCard.classList.remove("signup-mode");
+  <title>Home — Search &amp; Explore</title>
+  <style>
+    :root {
+      background-image: url('BACKDROP.png');
+      background-repeat: no-repeat;
+      background-attachment: fixed;
+      background-size: cover;
+      --card-white: #ffffff;
+      --accent-start: #ea2252;
+      --accent-end: #b80f39;
+      --text-dark: #111827;
+      --text-light: #f9fafb;
+      --text-muted: #9ca3af;;
+      --border-subtle: rgba(255, 255, 255, 0.12);
+      --focus-ring: rgba(234, 34, 82, 0.35);
     }
 
-    const authCard = document.getElementById("authCard");
-    const toggleBtn = document.getElementById("toggleBtn");
-    const overlayTitle = document.getElementById("overlayTitle");
-    const overlayText = document.getElementById("overlayText");
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
 
-    toggleBtn.addEventListener("click", () => {
-      const isSignUp = authCard.classList.toggle("signup-mode");
-      if (isSignUp) {
-        overlayTitle.textContent = "";
-        overlayText.textContent = "Already have an account? Log in instead.";
-        toggleBtn.textContent = "Sign In";
-      } else {
-        overlayTitle.textContent = "Looking for a new home?";
-        overlayText.textContent = "New here? Create an account to get started.";
-        toggleBtn.textContent = "Create Account";
-      }
-    });
+    body {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      font-family: 'Geneva', -apple-system, Verdana, Geneva, Tahoma, sans-serif;
+      background: radial-gradient(circle at 50% 0%, #24111a 0%, var(--bg-stage) 55%);
+      color: var(--text-light);
+    }
 
-    const accountType = document.getElementById("account_type");
-    
-    //Client Type Field    
-    const client_type = document.getElementById("client_type");
-    const agent = document.getElementById("agent");
-    accountType.addEventListener("change", function() {
-      client_type.style.display = "none";
-      agent.style.display = "none";
-      if (this.value === "client") {
-        client_type.style.display = "block";
-        agent.style.display = "block";
+    .site-header {
+      width: 100%;
+      border-bottom: 1px solid var(--border-subtle);
+      background: rgba(13, 14, 16, 0.85);
+      backdrop-filter: blur(10px);
+    }
+
+    .header-inner {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 16px 28px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--text-light);
+      font-weight: 700;
+      font-size: 1.1rem;
+      letter-spacing: -0.01em;
+    }
+
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 24px;
+      list-style: none;
+    }
+
+    .nav-links a {
+      text-decoration: none;
+      color: #d1d5db;
+      font-size: 0.94rem;
+      font-weight: 500;
+      transition: color 0.2s ease;
+    }
+
+    .nav-links a:hover,
+    .nav-links a.active {
+      color: #ffffff;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .btn-ghost {
+      text-decoration: none;
+      color: #f3f4f6;
+      font-size: 0.92rem;
+      font-weight: 600;
+      padding: 9px 16px;
+      border-radius: 9px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .btn-ghost:hover {
+      background: rgba(255, 255, 255, 0.08);
+      border-color: rgba(255, 255, 255, 0.35);
+    }
+
+    .btn-crimson {
+      text-decoration: none;
+      color: #ffffff;
+      font-size: 0.92rem;
+      font-weight: 600;
+      padding: 9px 18px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, var(--accent-start), var(--accent-end));
+      box-shadow: 0 8px 18px rgba(234, 34, 82, 0.28);
+      transition: transform 0.15s ease, filter 0.2s ease;
+    }
+
+    .btn-crimson:hover {
+      filter: brightness(1.06);
+      transform: translateY(-1px);
+    }
+
+    .main-stage {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 48px 24px 64px;
+      text-align: center;
+    }
+
+    .hero-pill {
+      display: inline-block;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      letter-spacing: 0.02em;
+      color: #fda4af;
+      background: rgba(234, 34, 82, 0.14);
+      border: 1px solid rgba(234, 34, 82, 0.35);
+      margin-bottom: 18px;
+    }
+
+    .main-stage h1 {
+      font-size: clamp(2rem, 4.5vw, 3.1rem);
+      font-weight: 700;
+      letter-spacing: -0.025em;
+      line-height: 1.15;
+      max-width: 680px;
+      margin-bottom: 14px;
+    }
+
+    .main-stage .subtitle {
+      font-size: 1.02rem;
+      color: var(--text-muted);
+      max-width: 520px;
+      line-height: 1.55;
+      margin-bottom: 30px;
+    }
+
+    .search-box {
+      width: 100%;
+      max-width: 640px;
+      display: flex;
+      align-items: center;
+      background: var(--card-white);
+      border-radius: 14px;
+      padding: 7px 7px 7px 18px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      border: 2px solid transparent;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .search-box:focus-within {
+      border-color: var(--accent-start);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6), 0 0 0 4px var(--focus-ring);
+    }
+
+    .search-icon {
+      color: #6b7280;
+      font-size: 1.05rem;
+      margin-right: 12px;
+      user-select: none;
+    }
+
+    .search-box input {
+      flex: 1;
+      border: none;
+      outline: none;
+      font-size: 1rem;
+      color: var(--text-dark);
+      background: transparent;
+      padding: 10px 6px;
+    }
+
+    .search-box input::placeholder {
+      color: #9ca3af;
+    }
+
+    .search-btn {
+      border: none;
+      border-radius: 10px;
+      padding: 12px 24px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: #ffffff;
+      background: linear-gradient(135deg, var(--accent-start), var(--accent-end));
+      cursor: pointer;
+      transition: transform 0.15s ease, filter 0.2s ease;
+    }
+
+    .search-btn:hover {
+      filter: brightness(1.06);
+      transform: translateY(-1px);
+    }
+
+    .quick-tags {
+      margin-top: 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      font-size: 0.84rem;
+      color: var(--text-muted);
+    }
+
+    .tag-btn {
+      background: rgba(255, 255, 255, 0.06);
+      color: #e5e7eb;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+      padding: 5px 12px;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+    }
+
+    .tag-btn:hover {
+      background: rgba(234, 34, 82, 0.2);
+      border-color: rgba(234, 34, 82, 0.5);
+    }
+
+    .search-feedback {
+      margin-top: 20px;
+      min-height: 22px;
+      font-size: 0.9rem;
+      color: #fda4af;
+      font-weight: 500;
+    }
+
+    @media (max-width: 720px) {
+      .nav-links {
+        display: none;
       }
-   });
-  </script>
+
+      .header-inner {
+        padding: 14px 18px;
+      }
+
+      .search-box {
+        padding: 6px 6px 6px 14px;
+      }
+
+      .search-btn {
+        padding: 11px 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a href="" class="brand">
+        <span>BALAY</span>
+      </a>
+      <nav aria-label="Primary Navigation">
+        <?php include 'link.php'; ?>
+      </nav>
+      <?php include 'header-actions.php'; ?>
+    </div>
+  </header>
+
+  <main class="main-stage">
+    <span class="hero-pill">FIND YOUR NEXT HOME WITH US</span>
+    <h1>Looking for your new <i>home</i>?</h1>
+    <p class="subtitle">
+    </p>
+
+    <form id="search-form" class="search-box" role="search">
+      <input
+        id="search-input"
+        type="search"
+        placeholder="Search by location or ID"
+        aria-label="Search by location or ID
+        autocomplete="off"
+      />
+      <button type="submit" class="search-btn">Search</button>
+    </form>
+
+
+    <p id="search-feedback" class="search-feedback" role="status"></p>
+  </main>
+
 </body>
 </html>

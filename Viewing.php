@@ -432,14 +432,8 @@ mysqli_stmt_close($stmt);
 </head>
 <body>
   <nav class="navbar">
-    <a class="brand" href="mainpage.php">Balay</a>
-    <ul class="nav-links">
-      <li><a href="mainpage.php">Home</a></li>
-      <li><a href="Listings.php">Listing</a></li>
-      <li><a class="active" href="Viewing.php">Viewing</a></li>
-      <li><a href="Transactions.php">Transactions</a></li>
-      <li><a href="profile.php">Profile</a></li>
-    </ul>
+    <a class="brand" href="index.php">BALAY</a>
+    <?php include 'link.php'; ?>
   </nav>
 
   

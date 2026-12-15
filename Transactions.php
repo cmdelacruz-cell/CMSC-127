@@ -198,7 +198,7 @@ $transactions = mysqli_fetch_all($trans_res, MYSQLI_ASSOC);
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Transactions Balay</title>
+  <title>Transactions BALAY</title>
   <style>
     :root {
       --bg: #0c0a0d;
@@ -487,14 +487,8 @@ $transactions = mysqli_fetch_all($trans_res, MYSQLI_ASSOC);
 </head>
 <body>
   <nav class="navbar">
-    <a class="brand" href="mainpage.php">Balay</a>
-    <ul class="nav-links">
-      <li><a href="mainpage.php">Home</a></li>
-      <li><a href="Listings.php">Listing</a></li>
-      <li><a href="Viewing.php">Viewing</a></li>
-      <li><a class="active" href="Transactions.php">Transactions</a></li>
-      <li><a href="profile.php">Profile</a></li>
-    </ul>
+    <a class="brand" href="index.php">BALAY</a>
+    <?php include 'link.php'; ?>
   </nav>
 
   <main class="container">

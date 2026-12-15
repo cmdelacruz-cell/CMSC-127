@@ -103,3 +103,12 @@ body {
     margin-bottom: 15px;
     text-align: center;
 }
+
+.error-message {
+    background-color: #f8d7da;
+    color: #721c24;
+    padding: 12px;
+    border-radius: 8px;
+    margin: 15px;
+    text-align: center;
+}

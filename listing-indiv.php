@@ -20,7 +20,7 @@
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Listings - Balay</title>
+        <title>Listings - BALAY</title>
         <style>
             :root{
                 --bg: #0c0a0d;
@@ -292,15 +292,10 @@
     </head>
     <body>
         <nav class="navbar">
-            <a class="brand" href="mainpage.php">
-                <span>Balay</span>
+            <a class="brand" href="index.php">
+                <span>BALAY</span>
             </a>
-            <ul class="nav-links">
-            <li><a href="mainpage.php">Home</a></li>
-            <li><a class="active" href="listings.php">Listing</a></li>
-            <li><a href="Viewing.php">Viewing</a></li>
-            <li><a href="profile.php">Profile</a></li>
-            </ul>
+            <?php include 'link.php'; ?>
         </nav>
 
         <main class="listings">

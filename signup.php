@@ -31,7 +31,7 @@
         // Execute query
         if (mysqli_stmt_execute($stmt)) {
             $_SESSION['success'] = "Account created successfully! You can now log in.";
-            header("Location: login.php");
+            header("Location: loginpage.php");
             exit();
         } else {
             echo "Error: " . mysqli_error($conn);

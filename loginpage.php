@@ -57,7 +57,7 @@
     <input type="text" name="first_name" placeholder="First Name" required />
     <input type="text" name="last_name" placeholder="Last Name" required />
     <input type="email" name="email" placeholder="Email" required />
-    <input type="number" name="contact_number" placeholder="Contact Number" required />
+    <input type="tel" name="contact_number" placeholder="Contact Number" required />
       <!-- Account Type Dropdown -->
       <select id="account_type" name="account_type" required>
           <option value="" disabled selected>Select Account Type</option>

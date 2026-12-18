@@ -1,37 +1,93 @@
 <?php
+    session_start();
+
+    $agent_id = (
+        isset($_SESSION['user_id'])
+        && ($_SESSION['account_type'] ?? '') === 'agent'
+    ) ? (int) $_SESSION['user_id'] : 0;
+
     $conn = new mysqli('127.0.0.1', 'root', '', 'realestate_db');
     if ($conn->connect_error) {
         die("Connection failed: " . $conn->connect_error);
     }
 
-    $sql = "SELECT listings.*, property_info.* FROM listings LEFT JOIN property_info ON listings.property_id = property_info.property_id;";
+    $sql = "SELECT listings.*, property_info.*
+            FROM listings
+            INNER JOIN property_info
+              ON listings.property_id = property_info.property_id
+            ORDER BY listings.listing_id DESC";
     $result = $conn->query($sql);
 
     $message = "";
 
     if (isset($_POST['submit_listing'])) {
-        $property_type   = $_POST['property_type'];
-        $listing_type = $_POST['listing_type'];
-        $city    = $_POST['city'];
-        $street_number    = $_POST['street_number'];
-        $price = $_POST['price'];
-        $postal_code = $_POST['postal_code'];
-        $size = $_POST['size'];
-        $availability = $_POST['availability'];
-        $year_built = $_POST['year_built'];
-
-        $stmt = $conn->prepare("INSERT INTO listings(listing_type) VALUES (?)");
-        $stmt->bind_param("s", $listing_type);
-
-        $stmt = $conn->prepare("INSERT INTO property_info(property_type, city, street_number, price, size, postal_code, availability, year_built) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
-        $stmt->bind_param("ssiiiisi", $property_type, $city, $street_number, $price, $size, $postal_code, $availability, $year_built);
-
-        if ($stmt->execute()) {
-            $message = "<p style='color: #86efac; margin-bottom: 1rem;'>Viewing appointment requested successfully!</p>";
+        if ($agent_id === 0) {
+            $message = "<p style='color: #fda4af; margin-bottom: 1rem;'>Please log in as an agent to add a listing.</p>";
         } else {
-            $message = "<p style='color: #fda4af; margin-bottom: 1rem;'>Error saving viewing: " . htmlspecialchars($stmt->error) . "</p>";
+        $property_type = trim($_POST['property_type'] ?? '');
+        $listing_type = trim($_POST['listing_type'] ?? '');
+        $city = trim($_POST['city'] ?? '');
+        $street_number = trim($_POST['street_number'] ?? '');
+        $price = (float) ($_POST['price'] ?? 0);
+        $postal_code = trim($_POST['postal_code'] ?? '');
+        $size = (float) ($_POST['size'] ?? 0);
+        $availability = trim($_POST['availability'] ?? '');
+        $year_built = (int) ($_POST['year_built'] ?? 0);
+
+        if ($property_type === '' || $listing_type === '' || $city === ''
+            || $street_number === '' || $price <= 0 || $postal_code === ''
+            || $size <= 0 || $availability === '' || $year_built <= 0
+        ) {
+            $message = "<p style='color: #fda4af; margin-bottom: 1rem;'>Please complete every listing field with valid values.</p>";
+        } else {
+            $conn->begin_transaction();
+
+            $property_stmt = $conn->prepare(
+                "INSERT INTO property_info
+                    (property_type, price, agent_id, size, postal_code,
+                     city, street_number, availability, year_built)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+            );
+            $property_stmt->bind_param(
+                "sdidssssi",
+                $property_type,
+                $price,
+                $agent_id,
+                $size,
+                $postal_code,
+                $city,
+                $street_number,
+                $availability,
+                $year_built
+            );
+
+            if (!$property_stmt->execute()) {
+                $conn->rollback();
+                $message = "<p style='color: #fda4af; margin-bottom: 1rem;'>Error saving property: " . htmlspecialchars($property_stmt->error) . "</p>";
+            } else {
+                $property_id = $conn->insert_id;
+                $property_stmt->close();
+
+                $listing_stmt = $conn->prepare(
+                    "INSERT INTO listings (agent_id, property_id, listing_type)
+                     VALUES (?, ?, ?)"
+                );
+                $listing_stmt->bind_param("iis", $agent_id, $property_id, $listing_type);
+
+                if ($listing_stmt->execute()) {
+                    $conn->commit();
+                    $listing_stmt->close();
+                    $message = "<p style='color: #86efac; margin-bottom: 1rem;'>Listing added successfully!</p>";
+
+                    $result = $conn->query($sql);
+                } else {
+                    $conn->rollback();
+                    $message = "<p style='color: #fda4af; margin-bottom: 1rem;'>Error saving listing: " . htmlspecialchars($listing_stmt->error) . "</p>";
+                    $listing_stmt->close();
+                }
+            }
         }
-        $stmt->close();
+        }
     }
 ?>
 
@@ -277,7 +333,7 @@
     </head>
     <body>
         <nav class="navbar">
-            <a class="brand" href="index.php">
+            <a class="brand" href="agent_dashboard.php">
                 <span>BALAY</span>
             </a>
             <?php include 'link.php'; ?>
@@ -293,7 +349,7 @@
                     echo "<div class='preview'>";
                     echo "</div>";
                     echo "<div class='info'>";
-                    echo "<a class='gotoproperty' href='listing-indiv.php?property_id=" . htmlspecialchars($row['property_id']) ."></a>";
+                    echo "<a class='gotoproperty' href='listing-indiv.php?property_id=" . (int) $row['property_id'] . "'>View details</a>";
                     echo "<h3 class='property'>" . htmlspecialchars($row['property_type']) . " Property, " . htmlspecialchars($row['city']) . ", St. " . htmlspecialchars($row['street_number']) . "</h3>";
                     echo "<p class='details'>Listing ID: " . htmlspecialchars($row['listing_id']) . "</p>";
                     echo "<p class='details'>Agent ID: " . htmlspecialchars($row['agent_id']) . "</p>";
@@ -303,7 +359,7 @@
                     echo "</div>";
                 }
             } else {
-                echo "<div><p colspan='3'>No listings</p></div>";
+                echo "<div class='card'><p>No listings found.</p></div>";
             }
             ?>
 
@@ -314,7 +370,7 @@
                 <section class="card">
                     <?php echo $message; ?>
                     <h2>Add New Listing</h2>
-                    <form method="POST" action="listings.php">
+                    <form method="POST" action="Listings.php">
                         <div class="form-row">
                             <div>
                             <label for="propertytype">Property Type</label>

@@ -1,4 +1,6 @@
 <?php
+session_start();
+
 // Database connection
 $host = 'localhost';
 $dbname = 'realestate_db';
@@ -8,6 +10,15 @@ $password = '';
 $conn = mysqli_connect($host, $username, $password, $dbname);
 if (!$conn) {
     die("Connection failed!" . mysqli_connect_error());
+}
+
+$is_client = ($_SESSION['account_type'] ?? '') === 'client';
+$is_agent = ($_SESSION['account_type'] ?? '') === 'agent';
+$client_session_id = $is_client ? (int) ($_SESSION['user_id'] ?? 0) : 0;
+
+if (!$is_client && !$is_agent) {
+    header('Location: loginpage.php');
+    exit();
 }
 
 $edit_data = null;
@@ -34,49 +45,215 @@ if (isset($_GET['search'])) {
 // create function
 if (isset($_POST['add'])) {
     $listing_id   = $_POST['listing_id'];
-    $agent_id     = $_POST['agent_id'];
-    $client_id    = $_POST['client_id'];
+    if ($is_client) {
+        $listing_lookup = mysqli_prepare(
+            $conn,
+            "SELECT l.agent_id, p.city, p.street_number
+             FROM listings l
+             INNER JOIN property_info p ON p.property_id = l.property_id
+             WHERE l.listing_id = ? LIMIT 1"
+        );
+        mysqli_stmt_bind_param($listing_lookup, "i", $listing_id);
+        mysqli_stmt_execute($listing_lookup);
+        $listing_result = mysqli_stmt_get_result($listing_lookup);
+        $listing_row = mysqli_fetch_assoc($listing_result);
+        mysqli_stmt_close($listing_lookup);
+        $agent_id = $listing_row ? (int) $listing_row['agent_id'] : 0;
+        $schedule_city = $listing_row['city'] ?? '';
+        $schedule_street = $listing_row['street_number'] ?? '';
+    } else {
+        $agent_id = (int) $_POST['agent_id'];
+    }
+    $client_id    = $is_client ? $client_session_id : (int) $_POST['client_id'];
     $scheduled_at = str_replace("T", " ", $_POST['scheduled_at']);
     $status       = $_POST['status'];
 
-    $stmt = mysqli_prepare($conn, "INSERT INTO viewings (listing_id, agent_id, client_id, scheduled_at, status) VALUES (?, ?, ?, ?, ?)");
-    mysqli_stmt_bind_param($stmt, "iiiss", $listing_id, $agent_id, $client_id, $scheduled_at, $status);
+    $schedule_timestamp = strtotime($scheduled_at);
+    if ($schedule_timestamp === false || $schedule_timestamp <= time()) {
+        $error_msg = "The viewing schedule must be in the future.";
+    } elseif ($agent_id <= 0) {
+        $error_msg = "The selected listing could not be found.";
+    } elseif ($is_client) {
+        $conflict_stmt = mysqli_prepare(
+            $conn,
+            "SELECT v.viewing_id
+             FROM viewings v
+             INNER JOIN listings l ON l.listing_id = v.listing_id
+             INNER JOIN property_info p ON p.property_id = l.property_id
+             WHERE v.scheduled_at = ?
+               AND v.agent_id = ?
+               AND p.city = ?
+               AND p.street_number = ?
+             LIMIT 1"
+        );
+        mysqli_stmt_bind_param(
+            $conflict_stmt,
+            "siss",
+            $scheduled_at,
+            $agent_id,
+            $schedule_city,
+            $schedule_street
+        );
+        mysqli_stmt_execute($conflict_stmt);
+        mysqli_stmt_store_result($conflict_stmt);
 
-    if (mysqli_stmt_execute($stmt)) {
-        header("Location: Viewing.php?msg=added");
-        exit();
-    } else {
-        $error_msg = "Add failed: " . mysqli_error($conn);
+        if (mysqli_stmt_num_rows($conflict_stmt) > 0) {
+            $error_msg =
+                "This date, time, place, and agent is already scheduled.";
+        }
+        mysqli_stmt_close($conflict_stmt);
     }
-    mysqli_stmt_close($stmt);
+
+    if (!empty($error_msg)) {
+        $stmt = null;
+    } else {
+        $stmt = mysqli_prepare($conn, "INSERT INTO viewings (listing_id, agent_id, client_id, scheduled_at, status) VALUES (?, ?, ?, ?, ?)");
+        mysqli_stmt_bind_param($stmt, "iiiss", $listing_id, $agent_id, $client_id, $scheduled_at, $status);
+
+        if (mysqli_stmt_execute($stmt)) {
+            header("Location: Viewing.php?msg=added");
+            exit();
+        } else {
+            $error_msg = "Add failed: " . mysqli_error($conn);
+        }
+        mysqli_stmt_close($stmt);
+    }
 }
 
 //edit or update function
 if (isset($_POST['update'])) {
     $viewing_id   = $_POST['viewing_id'];
     $listing_id   = $_POST['listing_id'];
-    $agent_id     = $_POST['agent_id'];
-    $client_id    = $_POST['client_id'];
+    $client_id    = $is_client ? $client_session_id : (int) $_POST['client_id'];
     $scheduled_at = str_replace("T", " ", $_POST['scheduled_at']);
-    $status       = $_POST['status'];
+    $status       = $is_client ? 'Pending' : trim($_POST['status']);
 
-    $stmt = mysqli_prepare($conn, "UPDATE viewings SET listing_id = ?, agent_id = ?, client_id = ?, scheduled_at = ?, status = ? WHERE viewing_id = ?");
-    mysqli_stmt_bind_param($stmt, "iiissi", $listing_id, $agent_id, $client_id, $scheduled_at, $status, $viewing_id);
+    if ($is_client) {
+        $listing_lookup = mysqli_prepare(
+            $conn,
+            "SELECT l.agent_id, p.city, p.street_number
+             FROM listings l
+             INNER JOIN property_info p ON p.property_id = l.property_id
+             WHERE l.listing_id = ? LIMIT 1"
+        );
+        mysqli_stmt_bind_param($listing_lookup, "i", $listing_id);
+        mysqli_stmt_execute($listing_lookup);
+        $listing_result = mysqli_stmt_get_result($listing_lookup);
+        $listing_row = mysqli_fetch_assoc($listing_result);
+        mysqli_stmt_close($listing_lookup);
 
-    if (mysqli_stmt_execute($stmt)) {
-        header("Location: Viewing.php?msg=updated");
-        exit();
+        if (!$listing_row) {
+            $error_msg = "Invalid listing selected.";
+        } else {
+            $agent_id = (int) $listing_row['agent_id'];
+            $schedule_city = $listing_row['city'];
+            $schedule_street = $listing_row['street_number'];
+            $schedule_timestamp = strtotime($scheduled_at);
+
+            if ($schedule_timestamp === false || $schedule_timestamp <= time()) {
+                $error_msg = "The viewing schedule must be in the future.";
+            } else {
+                $conflict_stmt = mysqli_prepare(
+                    $conn,
+                    "SELECT v.viewing_id
+                     FROM viewings v
+                     INNER JOIN listings l ON l.listing_id = v.listing_id
+                     INNER JOIN property_info p ON p.property_id = l.property_id
+                     WHERE v.viewing_id <> ?
+                       AND v.scheduled_at = ?
+                       AND v.agent_id = ?
+                       AND p.city = ?
+                       AND p.street_number = ?
+                     LIMIT 1"
+                );
+                mysqli_stmt_bind_param(
+                    $conflict_stmt,
+                    "isiss",
+                    $viewing_id,
+                    $scheduled_at,
+                    $agent_id,
+                    $schedule_city,
+                    $schedule_street
+                );
+                mysqli_stmt_execute($conflict_stmt);
+                mysqli_stmt_store_result($conflict_stmt);
+
+                if (mysqli_stmt_num_rows($conflict_stmt) > 0) {
+                    $error_msg =
+                        "This date, time, place, and agent is already scheduled.";
+                }
+                mysqli_stmt_close($conflict_stmt);
+            }
+
+            if (empty($error_msg)) {
+                $sql = "UPDATE viewings
+                        SET listing_id = ?, agent_id = ?, client_id = ?,
+                            scheduled_at = ?, status = ?
+                        WHERE viewing_id = ? AND client_id = ?";
+                $stmt = mysqli_prepare($conn, $sql);
+                mysqli_stmt_bind_param(
+                    $stmt,
+                    "iiissii",
+                    $listing_id,
+                    $agent_id,
+                    $client_id,
+                    $scheduled_at,
+                    $status,
+                    $viewing_id,
+                    $client_session_id
+                );
+
+                if (mysqli_stmt_execute($stmt)) {
+                    header("Location: Viewing.php?msg=updated");
+                    exit();
+                } else {
+                    $error_msg = "Update failed: " . mysqli_error($conn);
+                }
+                mysqli_stmt_close($stmt);
+            }
+        }
     } else {
-        $error_msg = "Update failed: " . mysqli_error($conn);
+        $agent_id = (int) $_POST['agent_id'];
+        $stmt = mysqli_prepare(
+            $conn,
+            "UPDATE viewings
+             SET listing_id = ?, agent_id = ?, client_id = ?,
+                 scheduled_at = ?, status = ?
+             WHERE viewing_id = ?"
+        );
+        mysqli_stmt_bind_param(
+            $stmt,
+            "iiissi",
+            $listing_id,
+            $agent_id,
+            $client_id,
+            $scheduled_at,
+            $status,
+            $viewing_id
+        );
+
+        if (mysqli_stmt_execute($stmt)) {
+            header("Location: Viewing.php?msg=updated");
+            exit();
+        } else {
+            $error_msg = "Update failed: " . mysqli_error($conn);
+        }
+        mysqli_stmt_close($stmt);
     }
-    mysqli_stmt_close($stmt);
 }
 
 // delete function
 if (isset($_GET['delete'])) {
     $id = $_GET['delete'];
-    $stmt = mysqli_prepare($conn, "DELETE FROM viewings WHERE viewing_id = ?");
-    mysqli_stmt_bind_param($stmt, "i", $id);
+    $sql = "DELETE FROM viewings WHERE viewing_id = ?";
+    if ($is_client) {
+        $sql .= " AND client_id = ?";
+        $stmt = mysqli_prepare($conn, $sql);
+        mysqli_stmt_bind_param($stmt, "ii", $id, $client_session_id);
+    } elseif ($is_agent) {
+        $stmt = mysqli_prepare($conn, $sql);
+        mysqli_stmt_bind_param($stmt, "i", $id);
+    }
     if (mysqli_stmt_execute($stmt)) {
         header("Location: Viewing.php?msg=deleted");
         exit();
@@ -89,8 +266,15 @@ if (isset($_GET['delete'])) {
 // fetch single row for editing
 if (isset($_GET['edit'])) {
     $edit_id = $_GET['edit'];
-    $stmt = mysqli_prepare($conn, "SELECT * FROM viewings WHERE viewing_id = ?");
-    mysqli_stmt_bind_param($stmt, "i", $edit_id);
+    $sql = "SELECT * FROM viewings WHERE viewing_id = ?";
+    if ($is_client) {
+        $sql .= " AND client_id = ?";
+        $stmt = mysqli_prepare($conn, $sql);
+        mysqli_stmt_bind_param($stmt, "ii", $edit_id, $client_session_id);
+    } else {
+        $stmt = mysqli_prepare($conn, $sql);
+        mysqli_stmt_bind_param($stmt, "i", $edit_id);
+    }
     mysqli_stmt_execute($stmt);
     $res = mysqli_stmt_get_result($stmt);
     $edit_data = mysqli_fetch_assoc($res);
@@ -122,12 +306,17 @@ $sql = "SELECT
         JOIN agent a ON v.agent_id = a.agent_id
         JOIN listings l ON v.listing_id = l.listing_id";
 
+if ($is_client) {
+    $sql .= " WHERE v.client_id = " . $client_session_id;
+}
+
 if ($search !== '') {
-    $sql .= " WHERE c.c_first_name LIKE ?
-              OR c.c_last_name LIKE ?
-              OR CONCAT(c.c_first_name, ' ', c.c_last_name) LIKE ?
-              OR a.a_first_name LIKE ?
-              OR a.a_last_name LIKE ?";
+    $sql .= ($is_client ? " AND " : " WHERE ")
+        . "(c.c_first_name LIKE ?
+           OR c.c_last_name LIKE ?
+           OR CONCAT(c.c_first_name, ' ', c.c_last_name) LIKE ?
+           OR a.a_first_name LIKE ?
+           OR a.a_last_name LIKE ?)";
 }
 
 $sql .= " ORDER BY v.viewing_id DESC";
@@ -245,10 +434,28 @@ mysqli_stmt_close($stmt);
 
 
     .viewing-layout {
+      max-width: 1180px;
+      width: calc(100% - 48px);
+      margin: 2.5rem auto;
       display: grid;
       grid-template-columns: minmax(280px, 0.8fr) minmax(0, 1.8fr);
-      gap: 1.5rem;
+      gap: 1.75rem;
       align-items: start;
+    }
+
+    <?php if ($is_client): ?>
+    .viewing-layout {
+      grid-template-columns: 1fr;
+    }
+    <?php endif; ?>
+
+    @media (max-width: 760px) {
+      .viewing-layout {
+        width: calc(100% - 28px);
+        margin: 1.5rem auto;
+        grid-template-columns: 1fr;
+        gap: 1.25rem;
+      }
     }
 
     .card {
@@ -429,10 +636,11 @@ mysqli_stmt_close($stmt);
 
     
   </style>
+  <link rel="stylesheet" href="app.css">
 </head>
 <body>
   <nav class="navbar">
-    <a class="brand" href="index.php">BALAY</a>
+    <a class="brand" href="<?= (($_SESSION['account_type'] ?? '') === 'client') ? 'client_dashboard.php' : ((($_SESSION['account_type'] ?? '') === 'agent') ? 'agent_dashboard.php' : 'index.php') ?>">BALAY</a>
     <?php include 'link.php'; ?>
   </nav>
 
@@ -478,54 +686,63 @@ mysqli_stmt_close($stmt);
 
                 </div>
 
-                <div>
-                    <label>Agent</label>
-                    <select name="agent_id" required>
-                        <option value="">Select Agent</option>
+                <?php if ($is_agent): ?>
+                    <div>
+                        <label>Agent</label>
+                        <select name="agent_id" required>
+                            <option value="">Select Agent</option>
 
-                        <?php foreach ($agents_list as $a): ?>
-                            <option value="<?php echo $a['agent_id']; ?>"
-                                <?php echo ($edit_data && $edit_data['agent_id'] == $a['agent_id']) ? 'selected' : ''; ?>>
-                                #<?php echo htmlspecialchars($a['agent_id'] . ' - ' . $a['a_first_name'] . ' ' . $a['a_last_name']); ?>
-                            </option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
-              <!-- client field form -->
-                <div>
-                    <label>Client</label>
-                    <select name = "client_id" required>
-                      <option value =""> Select client </option>
-                          <?php foreach ($clients_list as $a): ?>
-                              <option value="<?php echo $a['client_id']; ?>"
-                                  <?php echo ($edit_data && $edit_data['client_id'] == $a['client_id']) ? 'selected' : ''; ?>>
-                                  #<?php echo htmlspecialchars($a['client_id']. ' - ' . $a['c_first_name'] . ' ' . $a['c_last_name']); ?>
-                              </option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
+                            <?php foreach ($agents_list as $a): ?>
+                                <option value="<?php echo $a['agent_id']; ?>"
+                                    <?php echo ($edit_data && $edit_data['agent_id'] == $a['agent_id']) ? 'selected' : ''; ?>>
+                                    #<?php echo htmlspecialchars($a['agent_id'] . ' - ' . $a['a_first_name'] . ' ' . $a['a_last_name']); ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                    <div>
+                        <label>Client</label>
+                        <select name="client_id" required>
+                            <option value="">Select client</option>
+                            <?php foreach ($clients_list as $a): ?>
+                                <option value="<?php echo $a['client_id']; ?>"
+                                    <?php echo ($edit_data && $edit_data['client_id'] == $a['client_id']) ? 'selected' : ''; ?>>
+                                    #<?php echo htmlspecialchars($a['client_id']. ' - ' . $a['c_first_name'] . ' ' . $a['c_last_name']); ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                <?php else: ?>
+                    <input type="hidden" name="client_id"
+                        value="<?= (int) $client_session_id ?>">
+                <?php endif; ?>
 
                 <div>
                     <label>Date and Time</label>
                     <input type="datetime-local" name="scheduled_at"
+                        min="<?= date('Y-m-d\TH:i') ?>"
                         value="<?php echo htmlspecialchars($formatted_dt); ?>" required>
                 </div>
 
-                <div>
-                    <label>Status</label>
-                    <select name="status" required>
-                        <?php
-                            $statuses = ['Pending', 'Deciding', 'Confirmed', 'Sold', 'Completed', 'Cancelled'];
+                <?php if ($is_agent): ?>
+                    <div>
+                        <label>Status</label>
+                        <select name="status" required>
+                            <?php
+                                $statuses = ['Pending', 'Deciding', 'Confirmed', 'Sold', 'Completed', 'Cancelled'];
 
-                            foreach ($statuses as $st):
-                        ?>
-                            <option value="<?php echo $st; ?>"
-                                <?php echo ($edit_data && $edit_data['status'] === $st) ? 'selected' : ''; ?>>
-                                <?php echo $st; ?>
-                            </option>
-                        <?php endforeach; ?>
-                    </select>
-                </div>
+                                foreach ($statuses as $st):
+                            ?>
+                                <option value="<?php echo $st; ?>"
+                                    <?php echo ($edit_data && $edit_data['status'] === $st) ? 'selected' : ''; ?>>
+                                    <?php echo $st; ?>
+                                </option>
+                            <?php endforeach; ?>
+                        </select>
+                    </div>
+                <?php else: ?>
+                    <input type="hidden" name="status" value="Pending">
+                <?php endif; ?>
 
             </div>
 

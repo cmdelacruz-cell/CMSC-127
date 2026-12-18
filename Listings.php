@@ -18,11 +18,36 @@
             ORDER BY listings.listing_id DESC";
     $result = $conn->query($sql);
 
+    $agents = [];
+    $agent_result = $conn->query(
+        "SELECT agent_id, a_first_name, a_last_name
+         FROM agent
+         ORDER BY a_first_name, a_last_name"
+    );
+    if ($agent_result) {
+        $agents = $agent_result->fetch_all(MYSQLI_ASSOC);
+        $agent_result->free();
+    }
+
     $message = "";
 
     if (isset($_POST['submit_listing'])) {
-        if ($agent_id === 0) {
-            $message = "<p style='color: #fda4af; margin-bottom: 1rem;'>Please log in as an agent to add a listing.</p>";
+        $selected_agent_id = (int) ($_POST['agent_id'] ?? 0);
+        $agent_exists = false;
+
+        if ($selected_agent_id > 0) {
+            $agent_check = $conn->prepare(
+                "SELECT agent_id FROM agent WHERE agent_id = ? LIMIT 1"
+            );
+            $agent_check->bind_param("i", $selected_agent_id);
+            $agent_check->execute();
+            $agent_check->store_result();
+            $agent_exists = $agent_check->num_rows > 0;
+            $agent_check->close();
+        }
+
+        if (!$agent_exists) {
+            $message = "<p style='color: #fda4af; margin-bottom: 1rem;'>Please select a valid agent.</p>";
         } else {
         $property_type = trim($_POST['property_type'] ?? '');
         $listing_type = trim($_POST['listing_type'] ?? '');
@@ -33,32 +58,75 @@
         $size = (float) ($_POST['size'] ?? 0);
         $availability = trim($_POST['availability'] ?? '');
         $year_built = (int) ($_POST['year_built'] ?? 0);
+        $image_path = null;
+        $upload_error = '';
 
-        if ($property_type === '' || $listing_type === '' || $city === ''
+        if ($property_type === '' || !in_array($listing_type, ['For Sale', 'For Rent', 'For Lease'], true) || $city === ''
             || $street_number === '' || $price <= 0 || $postal_code === ''
-            || $size <= 0 || $availability === '' || $year_built <= 0
+            || $size <= 0 || !in_array($availability, ['Occupied', 'Non-Occupied'], true) || $year_built <= 0
         ) {
             $message = "<p style='color: #fda4af; margin-bottom: 1rem;'>Please complete every listing field with valid values.</p>";
         } else {
+            if (!isset($_FILES['property_image']) || $_FILES['property_image']['error'] !== UPLOAD_ERR_OK) {
+                $upload_error = 'Please select an image to upload.';
+            } else {
+                $uploaded_file = $_FILES['property_image'];
+                $allowed_types = [
+                    'image/jpeg' => 'jpg',
+                    'image/png' => 'png',
+                    'image/gif' => 'gif',
+                    'image/webp' => 'webp'
+                ];
+
+                $finfo = new finfo(FILEINFO_MIME_TYPE);
+                $mime_type = $finfo->file($uploaded_file['tmp_name']);
+
+                if (!isset($allowed_types[$mime_type])) {
+                    $upload_error = 'Only JPG, PNG, GIF, and WebP images are allowed.';
+                } elseif ($uploaded_file['size'] > 5 * 1024 * 1024) {
+                    $upload_error = 'The image must be 5 MB or smaller.';
+                } else {
+                    $upload_dir = __DIR__ . '/Assets/uploads';
+                    if (!is_dir($upload_dir) && !mkdir($upload_dir, 0755, true)) {
+                        $upload_error = 'Unable to create the image upload directory.';
+                    } else {
+                        $filename = 'property_' . time() . '_' . bin2hex(random_bytes(6)) . '.' . $allowed_types[$mime_type];
+                        $destination = $upload_dir . '/' . $filename;
+
+                        if (!move_uploaded_file($uploaded_file['tmp_name'], $destination)) {
+                            $upload_error = 'Unable to save the uploaded image.';
+                        } else {
+                            $image_path = 'Assets/uploads/' . $filename;
+                        }
+                    }
+                }
+            }
+
+            if ($upload_error !== '') {
+                $message = "<p style='color: #fda4af; margin-bottom: 1rem;'>"
+                    . htmlspecialchars($upload_error)
+                    . "</p>";
+            } else {
             $conn->begin_transaction();
 
             $property_stmt = $conn->prepare(
                 "INSERT INTO property_info
                     (property_type, price, agent_id, size, postal_code,
-                     city, street_number, availability, year_built)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)"
+                     city, street_number, availability, year_built, image_path)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
             );
             $property_stmt->bind_param(
-                "sdidssssi",
+                "sdidssssis",
                 $property_type,
                 $price,
-                $agent_id,
+                $selected_agent_id,
                 $size,
                 $postal_code,
                 $city,
                 $street_number,
                 $availability,
-                $year_built
+                $year_built,
+                $image_path
             );
 
             if (!$property_stmt->execute()) {
@@ -72,7 +140,7 @@
                     "INSERT INTO listings (agent_id, property_id, listing_type)
                      VALUES (?, ?, ?)"
                 );
-                $listing_stmt->bind_param("iis", $agent_id, $property_id, $listing_type);
+                $listing_stmt->bind_param("iis", $selected_agent_id, $property_id, $listing_type);
 
                 if ($listing_stmt->execute()) {
                     $conn->commit();
@@ -86,6 +154,7 @@
                     $listing_stmt->close();
                 }
             }
+        }
         }
         }
     }
@@ -284,6 +353,8 @@
                 margin-right: auto;  
                 margin-left: 0;
                 background-image: url('railingsknoxbuilding.jpg'); /* placeholder */ 
+                background-position: center;
+                background-size: cover;
             }
             .info{
                 width: 60%;
@@ -330,15 +401,15 @@
 
 
     </style>
+    <link rel="stylesheet" href="app.css">
     </head>
     <body>
         <nav class="navbar">
-            <a class="brand" href="agent_dashboard.php">
+            <a class="brand" href="<?= (($_SESSION['account_type'] ?? '') === 'client') ? 'client_dashboard.php' : ((($_SESSION['account_type'] ?? '') === 'agent') ? 'agent_dashboard.php' : 'index.php') ?>">
                 <span>BALAY</span>
             </a>
             <?php include 'link.php'; ?>
         </nav>
-        <?php include 'header-actions.php'; ?>
 
         <main class="listings">
             <h1>Listings</h1>
@@ -347,6 +418,9 @@
                 while ($row = mysqli_fetch_assoc($result)) {
                     echo "<div class='rectangle'>";
                     echo "<div class='preview'>";
+                    if (!empty($row['image_path'])) {
+                        echo "<img src='" . htmlspecialchars($row['image_path']) . "' alt='Property image' style='width:100%; height:100%; object-fit:cover;'>";
+                    }
                     echo "</div>";
                     echo "<div class='info'>";
                     echo "<a class='gotoproperty' href='listing-indiv.php?property_id=" . (int) $row['property_id'] . "'>View details</a>";
@@ -370,7 +444,7 @@
                 <section class="card">
                     <?php echo $message; ?>
                     <h2>Add New Listing</h2>
-                    <form method="POST" action="Listings.php">
+                    <form method="POST" action="Listings.php" enctype="multipart/form-data">
                         <div class="form-row">
                             <div>
                             <label for="propertytype">Property Type</label>
@@ -378,7 +452,35 @@
                             </div>
                             <div>
                             <label for="listingtype">Listing Type</label>
-                            <input id="listingtype" name="listing_type" type="text" required />
+                            <select id="listingtype" name="listing_type" required>
+                                <option value="">Select listing type</option>
+                                <option value="For Sale">For Sale</option>
+                                <option value="For Rent">For Rent</option>
+                                <option value="For Lease">For Lease</option>
+                            </select>
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div>
+                            <label for="agentSelect">Agent</label>
+                            <select id="agentSelect" name="agent_id" required>
+                                <option value="">Select agent</option>
+                                <?php foreach ($agents as $agent): ?>
+                                    <?php
+                                    $agent_name = trim($agent['a_first_name'] . ' ' . $agent['a_last_name']);
+                                    $selected = ((int) $agent['agent_id'] === $agent_id) ? 'selected' : '';
+                                    ?>
+                                    <option value="<?= (int) $agent['agent_id'] ?>" <?= $selected ?>>
+                                        <?= htmlspecialchars($agent_name) ?> (ID: <?= (int) $agent['agent_id'] ?>)
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
+                            </div>
+                            <div>
+                            <label for="propertyImage">Property Image</label>
+                            <input id="propertyImage" name="property_image" type="file"
+                                accept=".jpg,.jpeg,.png,.gif,.webp,image/jpeg,image/png,image/gif,image/webp" required />
                             </div>
                         </div>
 
@@ -415,7 +517,11 @@
 
                         <div class="field">
                             <label for="availInput">Availability</label>
-                            <input id="availINput" name="availability" type="text" required />
+                            <select id="availInput" name="availability" required>
+                                <option value="">Select availability</option>
+                                <option value="Occupied">Occupied</option>
+                                <option value="Non-Occupied">Non-Occupied</option>
+                            </select>
                         </div>
 
         

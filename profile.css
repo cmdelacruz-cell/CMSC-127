@@ -200,6 +200,20 @@ select {
     color: #fff;
 }
 
+.profile-logout {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    color: #a83232;
+    border: 1px solid #efb5b0;
+}
+
+.profile-logout:hover {
+    background: #fce8e6;
+    color: #963b39;
+}
+
 /* TAB CONTENT */
 .tab-content {
     display: none;

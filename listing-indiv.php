@@ -1,15 +1,35 @@
 <?php
+    session_start();
+
+    if (
+        !isset($_SESSION['user_id'])
+        || !in_array($_SESSION['account_type'] ?? '', ['agent', 'client'], true)
+    ) {
+        header('Location: loginpage.php');
+        exit();
+    }
+
+    $agent_id = (int) $_SESSION['user_id'];
+    $account_type = $_SESSION['account_type'];
+
     $conn = new mysqli('127.0.0.1', 'root', '', 'realestate_db');
     if ($conn->connect_error) {
         die("Connection failed: " . $conn->connect_error);
     }
     $list_id = isset($_GET['property_id']) ? (int)$_GET['property_id'] :0;
-    $sql = "SELECT listings.*, property_info.* FROM listings LEFT JOIN property_info ON listings.property_id = property_info.property_id WHERE listings.property_id = ?;";   
+    $sql = "SELECT listings.*, property_info.*
+            FROM listings
+            INNER JOIN property_info
+              ON listings.property_id = property_info.property_id
+            WHERE listings.property_id = ?;";
     $stmt = $conn->prepare($sql);
     $stmt->bind_param("i", $list_id);
     $stmt->execute();
     $result = $stmt->get_result();
     $speclist = $result->fetch_assoc();
+    if (!$speclist) {
+        die('Listing not found or access denied.');
+    }
 
     $message = "";
 
@@ -289,10 +309,11 @@
             }
 
     </style>
+        <link rel="stylesheet" href="app.css">
     </head>
     <body>
         <nav class="navbar">
-            <a class="brand" href="index.php">
+            <a class="brand" href="<?= (($_SESSION['account_type'] ?? '') === 'client') ? 'client_dashboard.php' : ((($_SESSION['account_type'] ?? '') === 'agent') ? 'agent_dashboard.php' : 'index.php') ?>">
                 <span>BALAY</span>
             </a>
             <?php include 'link.php'; ?>
@@ -303,6 +324,9 @@
             <?php
                 echo "<div class='rectangle'>";
                     echo "<div class='preview'>";
+                    if (!empty($speclist['image_path'])) {
+                        echo "<img src='" . htmlspecialchars($speclist['image_path']) . "' alt='Property image' style='width:100%; height:100%; object-fit:cover;'>";
+                    }
                     echo "</div>";
                     echo "<div class='info'>";
                         echo "<h2 class='property'>" . htmlspecialchars($speclist['property_type']) . " Property, " . htmlspecialchars($speclist['city']) . ", St. " . htmlspecialchars($speclist['street_number']) . "</h2>";
@@ -314,6 +338,8 @@
                 echo "</div>";
             ?>
 
-            <span class="bluepill"><a href="editlisting.php?property_id=<?php echo $speclist['property_id']; ?>">Edit Listing</a></span>
-            <span class="redpill"><a href="deletelisting.php">Delete Listing</a></span>
+            <?php if ($account_type === 'agent'): ?>
+                <span class="bluepill"><a href="editlisting.php?property_id=<?php echo $speclist['property_id']; ?>">Edit Listing</a></span>
+                <span class="redpill"><a href="deletelisting.php?property_id=<?php echo (int) $speclist['property_id']; ?>">Delete Listing</a></span>
+            <?php endif; ?>
             

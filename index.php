@@ -1,5 +1,10 @@
 <?php
   session_start();
+
+  if (($_SESSION['account_type'] ?? '') === 'agent') {
+      header('Location: agent_dashboard.php');
+      exit();
+  }
 ?>
 
 
@@ -277,19 +282,23 @@
       }
     }
   </style>
+  <link rel="stylesheet" href="app.css">
 </head>
 <body>
-  <header class="site-header">
-    <div class="header-inner">
-      <a href="" class="brand">
-        <span>BALAY</span>
-      </a>
-      <nav aria-label="Primary Navigation">
-        <?php include 'link.php'; ?>
-      </nav>
-      <?php include 'header-actions.php'; ?>
-    </div>
-  </header>
+  <nav class="navbar">
+    <?php
+      $brand_page = 'index.php';
+      if (isset($_SESSION['account_type'])) {
+        if ($_SESSION['account_type'] === 'agent') {
+          $brand_page = 'agent_dashboard.php';
+        } elseif ($_SESSION['account_type'] === 'client') {
+          $brand_page = 'client_dashboard.php';
+        }
+      }
+    ?>
+    <a class="brand" href="<?= htmlspecialchars($brand_page) ?>">BALAY</a>
+    <?php include 'link.php'; ?>
+  </nav>
 
   <main class="main-stage">
     <span class="hero-pill">FIND YOUR NEXT HOME WITH US</span>

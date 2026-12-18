@@ -6,14 +6,6 @@ ini_set('display_startup_errors', 1);
 session_start();
 require_once '../db.php';
 
-// // Administrator access
-// $is_admin = isset($_SESSION['user_id']) &&
-//             ($_SESSION['account_type'] ?? '') === 'admin';
-// if (!$is_admin) {
-//     header('Location: ../login.php');
-//     exit;
-// }
-
 // Generate CSRF token
 if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
@@ -430,6 +422,7 @@ function formatSize($bytes) {
             }
         }
     </style>
+    <link rel="stylesheet" href="../app.css">
 </head>
 
 <body>

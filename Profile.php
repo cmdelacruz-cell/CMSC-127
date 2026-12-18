@@ -1,3 +1,6 @@
+<?php
+session_start();
+?>
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -221,10 +224,11 @@
     .pref-key { color: var(--muted); }
     .pref-val { font-weight: 600; }
   </style>
+  <link rel="stylesheet" href="app.css">
 </head>
 <body>
   <nav class="navbar">
-    <a class="brand" href="index.php">BALAY</a>
+    <a class="brand" href="<?= (($_SESSION['account_type'] ?? '') === 'client') ? 'client_dashboard.php' : ((($_SESSION['account_type'] ?? '') === 'agent') ? 'agent_dashboard.php' : 'index.php') ?>">BALAY</a>
     <?php include 'link.php'; ?>
   </nav>
 

@@ -1,13 +1,10 @@
 <?php
   session_start();
 
-  if (isset($_SESSION['success'])) {
-      echo "<div class='success-message'>"
-          . htmlspecialchars($_SESSION['success'])
-          . "</div>";
+  $login_success = $_SESSION['success'] ?? null;
+  $login_error = $_SESSION['error'] ?? null;
 
-      unset($_SESSION['success']);
-  }
+  unset($_SESSION['success'], $_SESSION['error']);
 ?>  
 
 <!DOCTYPE html>
@@ -15,33 +12,19 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=20261218-1">
+  <link rel="stylesheet" href="app.css?v=20261218-1">
   <title>Log In & Sign Up</title>
 </head>
 <body>
   <div class="auth-card" id="authCard">
 
-  <?php if (!empty($success)): ?>
-    <div class="success-message">
-        <?= htmlspecialchars($success) ?>
-    </div>
-  <?php endif; ?> 
-  
-  <?php if (isset($_SESSION['error'])): ?>
-
-    <div class="error-message">
-        <?= htmlspecialchars($_SESSION['error']) ?>
-    </div>
-
-    <?php unset($_SESSION['error']); ?>
-
-  <?php endif; ?>
-
   <!--Log-in Form-->
   <form class="form-panel" action="login.php" method="POST">  
     <h2>Log In</h2>
     <input type="email" name="email" placeholder="Email" required />
-    <input type="password" name="password" placeholder="Password" required />
+    <input type="password" name="password" placeholder="Password (minimum 8 characters)"
+      minlength="8" required />
     <!-- Account Type Dropdown -->
     <select id="login_account_type" name="login_account_type" required>
         <option value="" disabled selected>Select Account Type</option>
@@ -72,13 +55,8 @@
       <option value="non-exclusive">Non-Exclusive</option>
     </select>
 
-    <!--Agent Option-->    
-    <select id="agent" type="text" name="agent" placeholder="Agent" style="display:none;">
-      <option value="" disabled selected>Select Agent</option>
-      <?php include 'agents.php'; ?>
-    </select>
-
-    <input type="password" name="password" placeholder="Password" required />
+    <input type="password" name="password"
+      placeholder="Password (minimum 8 characters)" minlength="8" required />
     <button class="btn-primary" type="submit" name="signup">Sign Up</button>
   </form>
 
@@ -89,15 +67,86 @@
   </div>
 </div>
 
+<?php if (!empty($login_error)): ?>
+  <dialog class="login-popup-overlay" id="loginErrorPopup"
+    role="dialog" aria-modal="true" aria-labelledby="loginErrorTitle">
+    <div class="login-popup-box">
+      <div class="login-popup-container">
+        <h3 id="loginErrorTitle">Login Failed</h3>
+        <p><?= htmlspecialchars($login_error) ?></p>
+        <button type="button" class="login-popup-close" id="loginPopupClose">
+          OK
+        </button>
+      </div>
+    </div>
+  </dialog>
+<?php endif; ?>
+
+<?php if (!empty($login_success)): ?>
+  <dialog class="login-popup-overlay" id="loginSuccessPopup"
+    role="dialog" aria-modal="true" aria-labelledby="loginSuccessTitle">
+    <div class="login-popup-box login-success-box">
+      <div class="login-popup-container login-success-container">
+        <div class="login-success-icon">✓</div>
+        <h3 id="loginSuccessTitle">Account Created</h3>
+        <p><?= htmlspecialchars($login_success) ?></p>
+        <button type="button" class="login-popup-close" id="loginSuccessClose">
+          OK
+        </button>
+      </div>
+    </div>
+  </dialog>
+<?php endif; ?>
 
   <script>
-    const registrationSuccess = <?php echo json_encode(!empty($success)); ?>;
+    const authCard = document.getElementById("authCard");
+    const loginErrorPopup = document.getElementById("loginErrorPopup");
+    const loginPopupClose = document.getElementById("loginPopupClose");
+    const loginSuccessPopup = document.getElementById("loginSuccessPopup");
+    const loginSuccessClose = document.getElementById("loginSuccessClose");
+    const registrationSuccess = <?= json_encode(!empty($login_success)); ?>;
 
     if (registrationSuccess) {
         authCard.classList.remove("signup-mode");
     }
 
-    const authCard = document.getElementById("authCard");
+    if (loginErrorPopup) {
+      loginErrorPopup.showModal();
+      const closeLoginPopup = () => loginErrorPopup.close();
+
+      loginPopupClose.addEventListener("click", closeLoginPopup);
+
+      loginErrorPopup.addEventListener("click", (event) => {
+        if (event.target === loginErrorPopup) {
+          closeLoginPopup();
+        }
+      });
+
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") {
+          closeLoginPopup();
+        }
+      });
+    }
+
+    if (loginSuccessPopup) {
+      loginSuccessPopup.showModal();
+      const closeSuccessPopup = () => loginSuccessPopup.close();
+
+      loginSuccessClose.addEventListener("click", closeSuccessPopup);
+
+      loginSuccessPopup.addEventListener("click", (event) => {
+        if (event.target === loginSuccessPopup) {
+          closeSuccessPopup();
+        }
+      });
+
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") {
+          closeSuccessPopup();
+        }
+      });
+    }
     const toggleBtn = document.getElementById("toggleBtn");
     const overlayTitle = document.getElementById("overlayTitle");
     const overlayText = document.getElementById("overlayText");
@@ -119,13 +168,14 @@
     
     //Client Type Field    
     const client_type = document.getElementById("client_type");
-    const agent = document.getElementById("agent");
     accountType.addEventListener("change", function() {
       client_type.style.display = "none";
-      agent.style.display = "none";
       if (this.value === "client") {
         client_type.style.display = "block";
-        agent.style.display = "block";
+        client_type.required = true;
+      } else {
+        client_type.required = false;
+        client_type.value = "";
       }
    });
   </script>

@@ -23,6 +23,86 @@
     }
     $user_id = $_SESSION['user_id'];
 
+    // Retrieve one-time profile notifications
+    $profile_success = $_SESSION['profile_success'] ?? null;
+    $profile_error = $_SESSION['profile_error'] ?? null;
+
+    unset($_SESSION['profile_success'], $_SESSION['profile_error']);
+
+    // Handle Information tab updates
+    if (
+        $_SERVER['REQUEST_METHOD'] === 'POST'
+        && isset($_POST['update_profile'])
+    ) {
+        if (
+            !isset($_POST['csrf_token'], $_SESSION['csrf_token'])
+            || !hash_equals($_SESSION['csrf_token'], $_POST['csrf_token'])
+        ) {
+            http_response_code(403);
+            exit('Invalid request.');
+        }
+
+        $email = trim($_POST['a_email'] ?? '');
+        $area = trim($_POST['area'] ?? '');
+        $license_num = trim($_POST['license_num'] ?? '');
+        $m_properties = trim($_POST['m_properties'] ?? '');
+
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            $_SESSION['profile_error'] = 'Please enter a valid email address.';
+            header('Location: agent_profile.php#information');
+            exit;
+        }
+
+        if (strlen($email) > 100 || strlen($area) > 100
+            || strlen($license_num) > 50 || strlen($m_properties) > 100
+        ) {
+            $_SESSION['profile_error'] = 'One or more profile fields are too long.';
+            header('Location: agent_profile.php#information');
+            exit;
+        }
+
+        $duplicate_stmt = $conn->prepare(
+            'SELECT agent_id FROM agent WHERE a_email = ? AND agent_id <> ? LIMIT 1'
+        );
+        $duplicate_stmt->bind_param('si', $email, $user_id);
+        $duplicate_stmt->execute();
+        $duplicate_stmt->store_result();
+
+        if ($duplicate_stmt->num_rows > 0) {
+            $duplicate_stmt->close();
+            $_SESSION['profile_error'] = 'That email address is already in use.';
+            header('Location: agent_profile.php#information');
+            exit;
+        }
+
+        $duplicate_stmt->close();
+
+        $update_stmt = $conn->prepare(
+            'UPDATE agent
+             SET a_email = ?, area = ?, license_num = ?, m_properties = ?
+             WHERE agent_id = ?'
+        );
+        $update_stmt->bind_param(
+            'ssssi',
+            $email,
+            $area,
+            $license_num,
+            $m_properties,
+            $user_id
+        );
+
+        if ($update_stmt->execute()) {
+            $_SESSION['profile_success'] = 'Profile information updated successfully!';
+        } else {
+            error_log('Agent profile update failed: ' . $update_stmt->error);
+            $_SESSION['profile_error'] = 'Unable to update profile information.';
+        }
+
+        $update_stmt->close();
+        header('Location: agent_profile.php#information');
+        exit;
+    }
+
     //Retrieve Agent Info
     $sql = "SELECT
             agent_id,
@@ -113,12 +193,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Profile — Agent</title>
   <link rel="stylesheet" href="profile.css">
+  <link rel="stylesheet" href="app.css">
 </head>
 
 <body>
   <!--Navigation Bar-->
   <nav class="navbar">
-    <a class="brand" href="index.php">BALAY</a>
+    <a class="brand" href="agent_dashboard.php">BALAY</a>
     <?php include 'link.php'; ?>
   </nav>
 
@@ -169,13 +250,40 @@
         onclick="openTab('backup', this)">
         Backup
     </button>
+
 </div>
 
 <!-- INFORMATION SECTION -->
 <section id="information" class="tab-content active">
     <div class="tab-card">
         <h2>Personal Information</h2>
-        <form method="POST">
+
+        <?php if ($profile_success): ?>
+            <div class="notification success" id="profileNotification">
+                <span class="notification-icon">✓</span>
+                <div>
+                    <strong>Profile Updated!</strong>
+                    <p><?= htmlspecialchars($profile_success) ?></p>
+                </div>
+                <button type="button" onclick="closeProfileNotification()"
+                    class="notification-close">&times;</button>
+            </div>
+        <?php elseif ($profile_error): ?>
+            <div class="notification error" id="profileNotification">
+                <span class="notification-icon">✕</span>
+                <div>
+                    <strong>Update Failed!</strong>
+                    <p><?= htmlspecialchars($profile_error) ?></p>
+                </div>
+                <button type="button" onclick="closeProfileNotification()"
+                    class="notification-close">&times;</button>
+            </div>
+        <?php endif; ?>
+
+        <form method="POST" action="agent_profile.php">
+            <input type="hidden" name="update_profile" value="1">
+            <input type="hidden" name="csrf_token"
+                value="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
             <!--Name-->
             <div class="field">
                 <label for="nameInput">Full Name</label>
@@ -498,7 +606,25 @@
             }
         }
 
+        if (window.location.hash === '#information') {
+            const informationButton = document.querySelector(
+                '.profile-tab[onclick*="information"]'
+            );
+
+            if (informationButton) {
+                openTab('information', informationButton);
+            }
+        }
+
     });
+
+    function closeProfileNotification() {
+        const notification = document.getElementById('profileNotification');
+
+        if (notification) {
+            notification.remove();
+        }
+    }
 
     // Close backup notification
     function closeNotification() {

@@ -1,4 +1,6 @@
 <?php
+session_start();
+
 // Database connection
 $host = 'localhost';
 $dbname = 'realestate_db';
@@ -10,13 +12,29 @@ if (!$conn) {
     die("Connection failed! " . mysqli_connect_error());
 }
 
+$is_client = ($_SESSION['account_type'] ?? '') === 'client';
+$is_agent = ($_SESSION['account_type'] ?? '') === 'agent';
+$client_session_id = $is_client ? (int) ($_SESSION['user_id'] ?? 0) : 0;
+
+if (!$is_client && !$is_agent) {
+    header('Location: loginpage.php');
+    exit();
+}
+
 $edit_data = null;
 $error_msg = "";
+
+$success_msg = $_SESSION['transaction_success'] ?? '';
+unset($_SESSION['transaction_success']);
 
 
 // create function
 // Add transaction and optionally register a new client
 if (isset($_POST['add'])) {
+    if ($is_client) {
+        http_response_code(403);
+        exit('Clients cannot create transactions.');
+    }
 
     $listing_id      = $_POST['listing_id'];
     $client_id       = $_POST['client_id'];
@@ -30,57 +48,6 @@ if (isset($_POST['add'])) {
     mysqli_begin_transaction($conn);
     $save_ok = true;
 
-    // Register a new client if "+ Add New Client" was selected
-    if ($client_id === 'new') {
-
-        $first_name  = trim($_POST['new_c_first_name'] ?? '');
-        $last_name   = trim($_POST['new_c_last_name'] ?? '');
-        $contact_num = trim($_POST['new_c_contact_num'] ?? '');
-        $email       = trim($_POST['new_c_email'] ?? '');
-        $client_type = trim($_POST['new_client_type'] ?? '');
-
-        if ($first_name === '' || $last_name === '' || $client_type === '') {
-            $error_msg = "Please complete the required client details.";
-            $save_ok = false;
-        }
-
-        if ($save_ok) {
-            $client_stmt = mysqli_prepare(
-                $conn,
-                "INSERT INTO client
-                (c_first_name, c_last_name, c_contact_num, c_email, client_type, agent_id)
-                VALUES (?, ?, ?, ?, ?, ?)"
-            );
-
-            if ($client_stmt) {
-                mysqli_stmt_bind_param(
-                    $client_stmt,
-                    "sssssi",
-                    $first_name,
-                    $last_name,
-                    $contact_num,
-                    $email,
-                    $client_type,
-                    $agent_id
-                );
-
-                if (mysqli_stmt_execute($client_stmt)) {
-                    // Retrieve the newly created client ID
-                    $client_id = mysqli_insert_id($conn);
-                } else {
-                    $error_msg = "Client registration failed: " . mysqli_stmt_error($client_stmt);
-                    $save_ok = false;
-                }
-
-                mysqli_stmt_close($client_stmt);
-            } else {
-                $error_msg = "Client query failed: " . mysqli_error($conn);
-                $save_ok = false;
-            }
-        }
-    }
-
-    // Save the transaction after the client is successfully registered
     if ($save_ok) {
 
         $stmt = mysqli_prepare(
@@ -107,7 +74,8 @@ if (isset($_POST['add'])) {
 
             if (mysqli_stmt_execute($stmt)) {
                 mysqli_commit($conn);
-                header("Location: Transactions.php?msg=added");
+                $_SESSION['transaction_success'] = 'Transaction added successfully!';
+                header("Location: Transactions.php");
                 exit();
             } else {
                 $error_msg = "Transaction failed: " . mysqli_stmt_error($stmt);
@@ -129,6 +97,10 @@ if (isset($_POST['add'])) {
 
 // Edit or update function
 if (isset($_POST['update'])) {
+    if ($is_client) {
+        http_response_code(403);
+        exit('Clients cannot update transactions.');
+    }
     $transaction_id  = $_POST['transaction_id'];
     $listing_id      = $_POST['listing_id'];
     $client_id       = $_POST['client_id'];
@@ -143,7 +115,8 @@ if (isset($_POST['update'])) {
     mysqli_stmt_bind_param($stmt, "iiiddsssi", $listing_id, $client_id, $agent_id, $final_price, $commission_rate, $contract_date, $closing_date, $deal_status, $transaction_id);
 
     if (mysqli_stmt_execute($stmt)) {
-        header("Location: Transactions.php?msg=updated");
+        $_SESSION['transaction_success'] = 'Transaction updated successfully!';
+        header("Location: Transactions.php");
         exit();
     } else {
         $error_msg = "Update failed: " . mysqli_error($conn);
@@ -153,11 +126,16 @@ if (isset($_POST['update'])) {
 
 // Delete function
 if (isset($_GET['delete'])) {
+    if ($is_client) {
+        http_response_code(403);
+        exit('Clients cannot delete transactions.');
+    }
     $id = $_GET['delete'];
     $stmt = mysqli_prepare($conn, "DELETE FROM transactions WHERE transaction_id = ?");
     mysqli_stmt_bind_param($stmt, "i", $id);
     if (mysqli_stmt_execute($stmt)) {
-        header("Location: Transactions.php?msg=deleted");
+        $_SESSION['transaction_success'] = 'Transaction deleted successfully!';
+        header("Location: Transactions.php");
         exit();
     } else {
         $error_msg = "Delete failed: " . mysqli_error($conn);
@@ -167,6 +145,10 @@ if (isset($_GET['delete'])) {
 
 // Fetch single row for editing
 if (isset($_GET['edit'])) {
+    if ($is_client) {
+        http_response_code(403);
+        exit('Clients cannot edit transactions.');
+    }
     $edit_id = $_GET['edit'];
     $stmt = mysqli_prepare($conn, "SELECT * FROM transactions WHERE transaction_id = ?");
     mysqli_stmt_bind_param($stmt, "i", $edit_id);
@@ -185,12 +167,18 @@ $clients_list  = mysqli_fetch_all($clients_res, MYSQLI_ASSOC);
 
 $agents_res    = mysqli_query($conn, "SELECT agent_id, a_first_name, a_last_name FROM agent ORDER BY agent_id ASC");
 $agents_list   = mysqli_fetch_all($agents_res, MYSQLI_ASSOC);
-$trans_res    = mysqli_query($conn, "SELECT t.*, c.c_first_name, c.c_last_name, a.a_first_name, a.a_last_name, l.listing_type
+$trans_sql = "SELECT t.*, c.c_first_name, c.c_last_name, a.a_first_name, a.a_last_name, l.listing_type
                                      FROM transactions t
                                      LEFT JOIN client c ON t.client_id = c.client_id
                                      LEFT JOIN agent a ON t.agent_id = a.agent_id
-                                     LEFT JOIN listings l ON t.listing_id = l.listing_id
-                                     ORDER BY t.transaction_id DESC");
+                                     LEFT JOIN listings l ON t.listing_id = l.listing_id";
+
+if ($is_client) {
+    $trans_sql .= " WHERE t.client_id = " . $client_session_id;
+}
+
+$trans_sql .= " ORDER BY t.transaction_id DESC";
+$trans_res = mysqli_query($conn, $trans_sql);
 $transactions = mysqli_fetch_all($trans_res, MYSQLI_ASSOC);
 ?>
 <!DOCTYPE html>
@@ -259,12 +247,19 @@ $transactions = mysqli_fetch_all($trans_res, MYSQLI_ASSOC);
       display: flex;
       justify-content: space-between;
       align-items: center;
-      margin-bottom: 1.5rem;
+      margin: 0 0 1.25rem;
+      padding: 1.1rem 1.25rem;
       flex-wrap: wrap;
       gap: 1rem;
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      background: var(--surface);
     }
 
-    h1 { font-size: 1.9rem; }
+    h1 {
+      font-size: 1.45rem;
+      margin: 0;
+    }
 
     .alert {
       padding: 0.8rem 1rem;
@@ -286,9 +281,10 @@ $transactions = mysqli_fetch_all($trans_res, MYSQLI_ASSOC);
     .card {
       background: var(--surface);
       border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 1.5rem;
+      border-radius: 20px;
+      padding: 1.75rem;
       margin-bottom: 1.5rem;
+      box-shadow: 0 8px 24px rgba(62, 53, 43, 0.06);
     }
 
     .card h2 {
@@ -484,10 +480,11 @@ $transactions = mysqli_fetch_all($trans_res, MYSQLI_ASSOC);
       color: #db2777;
   }
   </style>
+  <link rel="stylesheet" href="app.css">
 </head>
 <body>
   <nav class="navbar">
-    <a class="brand" href="index.php">BALAY</a>
+    <a class="brand" href="<?= (($_SESSION['account_type'] ?? '') === 'client') ? 'client_dashboard.php' : ((($_SESSION['account_type'] ?? '') === 'agent') ? 'agent_dashboard.php' : 'index.php') ?>">BALAY</a>
     <?php include 'link.php'; ?>
   </nav>
 
@@ -499,13 +496,9 @@ $transactions = mysqli_fetch_all($trans_res, MYSQLI_ASSOC);
       <?php endif; ?>
     </div>
 
-    <?php if (isset($_GET['msg'])): ?>
+    <?php if (!empty($success_msg)): ?>
       <div class="alert alert-success">
-        <?php
-          if ($_GET['msg'] === 'added') echo "Transaction added successfully!";
-          if ($_GET['msg'] === 'updated') echo "Transaction updated successfully!";
-          if ($_GET['msg'] === 'deleted') echo "Transaction deleted successfully!";
-        ?>
+        <?= htmlspecialchars($success_msg) ?>
       </div>
     <?php endif; ?>
 
@@ -513,6 +506,7 @@ $transactions = mysqli_fetch_all($trans_res, MYSQLI_ASSOC);
       <div class="alert alert-error"><?php echo htmlspecialchars($error_msg); ?></div>
     <?php endif; ?>
 
+    <?php if ($is_agent): ?>
     <section class="card">
       <h2><?php echo $edit_data ? "Edit Transaction #" . htmlspecialchars($edit_data['transaction_id']) : "Add New Transaction"; ?></h2>
       <form method="POST" action="Transactions.php">
@@ -550,44 +544,7 @@ $transactions = mysqli_fetch_all($trans_res, MYSQLI_ASSOC);
 
                     </option>
                 <?php endforeach; ?>
-                <option value="new">+ Add New Client</option>
             </select>
-          </div>
-
-          <!--Form for add new client-->
-          <div id="newClientModal" class="modal">
-            <div class="modal-content">
-                <button type="button" class="close-modal" onclick="closeClientModal()">
-                    &times;
-                </button>
-
-                <h2>Register New Client</h2>
-
-                <label>First Name</label>
-                <input type="text" name="new_c_first_name">
-
-                <label>Last Name</label>
-                <input type="text" name="new_c_last_name">
-
-                <label>Contact Number</label>
-                <input type="text" name="new_c_contact_num">
-
-                <label>Email</label>
-                <input type="email" name="new_c_email">
-
-                <label>Client Type</label>
-                <select name="new_client_type">
-                    <option value="">-- Select Type --</option>
-                    <option value="Exclusive">Exclusive</option>
-                    <option value="Non-Exclusive">Non-Exclusive</option>
-                </select>
-
-                <div class="modal-actions">
-                  <button type="button" onclick="submitTransaction()">
-                      Done
-                  </button>
-                </div>
-            </div>
           </div>
 
           <div>
@@ -643,6 +600,7 @@ $transactions = mysqli_fetch_all($trans_res, MYSQLI_ASSOC);
         </div>
       </form>
     </section>
+    <?php endif; ?>
 
     <section class="card">
       <h2>All Transactions</h2>
@@ -659,7 +617,9 @@ $transactions = mysqli_fetch_all($trans_res, MYSQLI_ASSOC);
               <th>Contract Date</th>
               <th>Closing Date</th>
               <th>Status</th>
-              <th>Actions</th>
+              <?php if ($is_agent): ?>
+                <th>Actions</th>
+              <?php endif; ?>
             </tr>
           </thead>
           <tbody>
@@ -688,15 +648,17 @@ $transactions = mysqli_fetch_all($trans_res, MYSQLI_ASSOC);
                       <?php echo htmlspecialchars($row['deal_status']); ?>
                     </span>
                   </td>
-                  <td class="actions">
-                    <a href="Transactions.php?edit=<?php echo urlencode($row['transaction_id']); ?>" class="btn btn-sm btn-edit">Edit</a>
-                    <a href="Transactions.php?delete=<?php echo urlencode($row['transaction_id']); ?>" class="btn btn-sm btn-delete" onclick="return confirm('Delete transaction #<?php echo htmlspecialchars($row['transaction_id']); ?>?');">Delete</a>
-                  </td>
+                  <?php if ($is_agent): ?>
+                    <td class="actions">
+                      <a href="Transactions.php?edit=<?php echo urlencode($row['transaction_id']); ?>" class="btn btn-sm btn-edit">Edit</a>
+                      <a href="Transactions.php?delete=<?php echo urlencode($row['transaction_id']); ?>" class="btn btn-sm btn-delete" onclick="return confirm('Delete transaction #<?php echo htmlspecialchars($row['transaction_id']); ?>?');">Delete</a>
+                    </td>
+                  <?php endif; ?>
                 </tr>
               <?php endforeach; ?>
             <?php else: ?>
               <tr>
-                <td colspan="10" style="text-align:center; color: var(--muted);">No transactions found.</td>
+                <td colspan="<?= $is_agent ? 10 : 9 ?>" style="text-align:center; color: var(--muted);">No transactions found.</td>
               </tr>
             <?php endif; ?>
           </tbody>
@@ -705,37 +667,5 @@ $transactions = mysqli_fetch_all($trans_res, MYSQLI_ASSOC);
     </section>
   </main>
   
-  <!--JS for the Add Client popup-->
-  <script>
-    const transactionForm = document.querySelector('form');
-    const clientDropdown = document.getElementById('client_id');
-    const clientModal = document.getElementById('newClientModal');
-    const saveButton = document.getElementById('saveTransactionBtn');
-
-    let clientDetailsConfirmed = false;
-
-    // Check when Save Transaction is clicked
-    transactionForm.addEventListener('submit', function(event) {
-
-        if (clientDropdown.value === 'new' && !clientDetailsConfirmed) {
-            event.preventDefault();
-            clientModal.style.display = 'flex';
-        }
-
-    });
-
-    // Close the popup without submitting
-    function closeClientModal() {
-        clientModal.style.display = 'none';
-    }
-
-    // Continue submitting after clicking Done
-    function submitTransaction() {
-        clientDetailsConfirmed = true;
-        clientModal.style.display = 'none';
-
-        transactionForm.requestSubmit(saveButton);
-    }
-  </script>
 </body>
 </html>

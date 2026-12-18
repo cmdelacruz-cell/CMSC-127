@@ -1,15 +1,29 @@
 <?php
+    session_start();
+    if (!isset($_SESSION['user_id']) || ($_SESSION['account_type'] ?? '') !== 'agent') {
+        header('Location: loginpage.php');
+        exit();
+    }
+    $agent_id = (int) $_SESSION['user_id'];
+
     $conn = new mysqli('127.0.0.1', 'root', '', 'realestate_db');
     if ($conn->connect_error) {
         die("Connection failed: " . $conn->connect_error);
     }
     $list_id = isset($_GET['property_id']) ? (int)$_GET['property_id'] :0;
-    $sql = "SELECT listings.*, property_info.* FROM listings LEFT JOIN property_info ON listings.property_id = property_info.property_id WHERE listings.property_id = ?;";   
+    $sql = "SELECT listings.*, property_info.*
+            FROM listings
+            INNER JOIN property_info
+              ON listings.property_id = property_info.property_id
+            WHERE listings.property_id = ? AND listings.agent_id = ?;";
     $stmt = $conn->prepare($sql);
-    $stmt->bind_param("i", $list_id);
+    $stmt->bind_param("ii", $list_id, $agent_id);
     $stmt->execute();
     $result = $stmt->get_result();
     $speclist = $result->fetch_assoc();
+    if (!$speclist) {
+        die('Listing not found or access denied.');
+    }
     $message = "";
 
     if (isset($_POST['update_listing'])) {
@@ -23,16 +37,37 @@
         $availability = $_POST['availability'];
         $year_built = $_POST['year_built'];
 
-        $stmt = $conn->prepare("UPDATE listings SET listing_type = ? WHERE property_id = $list_id");
-        $stmt->bind_param("s", $listing_type);
+        $listing_stmt = $conn->prepare(
+            "UPDATE listings SET listing_type = ?
+             WHERE property_id = ? AND agent_id = ?"
+        );
+        $listing_stmt->bind_param("sii", $listing_type, $list_id, $agent_id);
 
-        $stmt = $conn->prepare("UPDATE property_info SET property_type =?, city =? , street_number =?, price =?, size =?, postal_code =?, availability =?, year_built =? WHERE property_id = $list_id");
-        $stmt->bind_param("ssiiiisi", $property_type, $city, $street_number, $price, $size, $postal_code, $availability, $year_built);
+        $property_stmt = $conn->prepare(
+            "UPDATE property_info
+             SET property_type = ?, city = ?, street_number = ?, price = ?,
+                 size = ?, postal_code = ?, availability = ?, year_built = ?
+             WHERE property_id = ? AND agent_id = ?"
+        );
+        $property_stmt->bind_param(
+            "sssddssiii",
+            $property_type,
+            $city,
+            $street_number,
+            $price,
+            $size,
+            $postal_code,
+            $availability,
+            $year_built,
+            $list_id,
+            $agent_id
+        );
 
-        if ($stmt->execute()) {
-            $message = "<p style='color: #86efac; margin-bottom: 1rem;'>Viewing appointment requested successfully!</p>";
+        if ($listing_stmt->execute() && $property_stmt->execute()) {
+            $message = "<p style='color: #86efac; margin-bottom: 1rem;'>Listing updated successfully!</p>";
         } else {
-            $message = "<p style='color: #fda4af; margin-bottom: 1rem;'>Error saving viewing: " . htmlspecialchars($stmt->error) . "</p>";
+            $error = $listing_stmt->error ?: $property_stmt->error;
+            $message = "<p style='color: #fda4af; margin-bottom: 1rem;'>Error saving listing: " . htmlspecialchars($error) . "</p>";
         }
     }
 ?>
@@ -269,18 +304,12 @@
                 font-style:var(--accent-hover);
             }
         </style>
+        <link rel="stylesheet" href="app.css">
     </head>
     <body>
         <nav class="navbar">
-            <a class="brand" href="mainpage.php">
-                <span>BALAY</span>
-            </a>
-            <ul class="nav-links">
-            <li><a href="mainpage.php">Home</a></li>
-            <li><a class="active" href="listings.php">Listing</a></li>
-            <li><a href="Viewing.php">Viewing</a></li>
-            <li><a href="profile.php">Profile</a></li>
-            </ul>
+            <a class="brand" href="<?= (($_SESSION['account_type'] ?? '') === 'client') ? 'client_dashboard.php' : ((($_SESSION['account_type'] ?? '') === 'agent') ? 'agent_dashboard.php' : 'index.php') ?>">BALAY</a>
+            <?php include 'link.php'; ?>
         </nav>
 
         <main class="listings">

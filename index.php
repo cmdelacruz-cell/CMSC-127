@@ -301,17 +301,17 @@
   </nav>
 
   <main class="main-stage">
-    <span class="hero-pill">FIND YOUR NEXT HOME WITH US</span>
     <h1>Looking for your new <i>home</i>?</h1>
     <p class="subtitle">
     </p>
 
-    <form id="search-form" class="search-box" role="search">
+    <form id="search-form" class="search-box" role="search" action="Listings.php" method="get">
       <input
         id="search-input"
         type="search"
+        name="q"
         placeholder="Search by location or ID"
-        aria-label="Search by location or ID
+        aria-label="Search by location or ID"
         autocomplete="off"
       />
       <button type="submit" class="search-btn">Search</button>

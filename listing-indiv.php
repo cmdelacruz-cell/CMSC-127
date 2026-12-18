@@ -32,6 +32,10 @@
     }
 
     $message = "";
+    if (!empty($_SESSION['listing_success'])) {
+        $message = $_SESSION['listing_success'];
+        unset($_SESSION['listing_success']);
+    }
 
 ?>
 
@@ -140,6 +144,26 @@
 
             .bluepill a:hover{
                 color: #c3e0ff;
+                text-decoration: none;
+            }
+
+            .closepill {
+                display: inline-block;
+                padding: 0.3rem 0.85rem;
+                border-radius: 999px;
+                background: rgba(255, 255, 255, 0.06);
+                border: 1px solid rgba(255, 255, 255, 0.18);
+                font-size: 0.8rem;
+                margin: 0 0.25rem 0.75rem;
+            }
+
+            .closepill a {
+                color: #d1d5db;
+                text-decoration: none;
+            }
+
+            .closepill a:hover {
+                color: #ffffff;
                 text-decoration: none;
             }
 
@@ -279,6 +303,16 @@
                 color: gray;
             }
 
+            .success-message {
+                margin-bottom: 1rem;
+                padding: 0.8rem 1rem;
+                border: 1px solid rgba(134, 239, 172, 0.35);
+                border-radius: 10px;
+                background: rgba(34, 197, 94, 0.12);
+                color: #86efac;
+                font-weight: 600;
+            }
+
             .edit{
                 background-color: white;
                 border: 10px;
@@ -321,6 +355,9 @@
 
         <main class="listings">
             <h1 class="title">Property Details</h1>
+            <?php if ($message !== ''): ?>
+                <div class="success-message" role="status"><?= htmlspecialchars($message) ?></div>
+            <?php endif; ?>
             <?php
                 echo "<div class='rectangle'>";
                     echo "<div class='preview'>";
@@ -342,4 +379,5 @@
                 <span class="bluepill"><a href="editlisting.php?property_id=<?php echo $speclist['property_id']; ?>">Edit Listing</a></span>
                 <span class="redpill"><a href="deletelisting.php?property_id=<?php echo (int) $speclist['property_id']; ?>">Delete Listing</a></span>
             <?php endif; ?>
+            <span class="redpill"><a href="Listings.php">Close</a></span>
             

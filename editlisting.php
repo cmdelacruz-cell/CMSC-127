@@ -15,9 +15,9 @@
             FROM listings
             INNER JOIN property_info
               ON listings.property_id = property_info.property_id
-            WHERE listings.property_id = ? AND listings.agent_id = ?;";
+            WHERE listings.property_id = ?;";
     $stmt = $conn->prepare($sql);
-    $stmt->bind_param("ii", $list_id, $agent_id);
+    $stmt->bind_param("i", $list_id);
     $stmt->execute();
     $result = $stmt->get_result();
     $speclist = $result->fetch_assoc();
@@ -27,47 +27,99 @@
     $message = "";
 
     if (isset($_POST['update_listing'])) {
-        $property_type   = $_POST['property_type'];
-        $listing_type = $_POST['listing_type'];
-        $city    = $_POST['city'];
-        $street_number    = $_POST['street_number'];
-        $price = $_POST['price'];
-        $postal_code = $_POST['postal_code'];
-        $size = $_POST['size'];
-        $availability = $_POST['availability'];
-        $year_built = $_POST['year_built'];
+        $property_type = trim($_POST['property_type'] ?? '');
+        $listing_type = trim($_POST['listing_type'] ?? '');
+        $city = trim($_POST['city'] ?? '');
+        $street_number = trim($_POST['street_number'] ?? '');
+        $price = (float) ($_POST['price'] ?? 0);
+        $postal_code = trim($_POST['postal_code'] ?? '');
+        $size = (float) ($_POST['size'] ?? 0);
+        $availability = trim($_POST['availability'] ?? '');
+        $year_built = (int) ($_POST['year_built'] ?? 0);
+        $property_types = ['Residential', 'Commercial', 'Industrial', 'Land / Agricultural'];
+        $listing_types = ['For Sale', 'For Rent', 'For Lease'];
 
-        $listing_stmt = $conn->prepare(
-            "UPDATE listings SET listing_type = ?
-             WHERE property_id = ? AND agent_id = ?"
-        );
-        $listing_stmt->bind_param("sii", $listing_type, $list_id, $agent_id);
-
-        $property_stmt = $conn->prepare(
-            "UPDATE property_info
-             SET property_type = ?, city = ?, street_number = ?, price = ?,
-                 size = ?, postal_code = ?, availability = ?, year_built = ?
-             WHERE property_id = ? AND agent_id = ?"
-        );
-        $property_stmt->bind_param(
-            "sssddssiii",
-            $property_type,
-            $city,
-            $street_number,
-            $price,
-            $size,
-            $postal_code,
-            $availability,
-            $year_built,
-            $list_id,
-            $agent_id
-        );
-
-        if ($listing_stmt->execute() && $property_stmt->execute()) {
-            $message = "<p style='color: #86efac; margin-bottom: 1rem;'>Listing updated successfully!</p>";
+        if (!in_array($property_type, $property_types, true)
+            || !in_array($listing_type, $listing_types, true)
+            || $city === '' || $street_number === '' || $price <= 0
+            || $postal_code === '' || $size <= 0
+            || !in_array($availability, ['Occupied', 'Non-Occupied'], true)
+            || $year_built <= 0
+        ) {
+            $message = "<p style='color: #fda4af; margin-bottom: 1rem;'>Please complete every listing field with valid values.</p>";
         } else {
-            $error = $listing_stmt->error ?: $property_stmt->error;
-            $message = "<p style='color: #fda4af; margin-bottom: 1rem;'>Error saving listing: " . htmlspecialchars($error) . "</p>";
+            $image_path = $speclist['image_path'] ?? null;
+
+            if (isset($_FILES['property_image']) && $_FILES['property_image']['error'] !== UPLOAD_ERR_NO_FILE) {
+                if ($_FILES['property_image']['error'] !== UPLOAD_ERR_OK) {
+                    $message = "<p style='color: #fda4af; margin-bottom: 1rem;'>Unable to upload the property image.</p>";
+                } else {
+                    $allowed_types = [
+                        'image/jpeg' => 'jpg',
+                        'image/png' => 'png',
+                        'image/gif' => 'gif',
+                        'image/webp' => 'webp'
+                    ];
+                    $finfo = new finfo(FILEINFO_MIME_TYPE);
+                    $mime_type = $finfo->file($_FILES['property_image']['tmp_name']);
+
+                    if (!isset($allowed_types[$mime_type])) {
+                        $message = "<p style='color: #fda4af; margin-bottom: 1rem;'>Only JPG, PNG, GIF, and WebP images are allowed.</p>";
+                    } elseif ($_FILES['property_image']['size'] > 5 * 1024 * 1024) {
+                        $message = "<p style='color: #fda4af; margin-bottom: 1rem;'>The image must be 5 MB or smaller.</p>";
+                    } else {
+                        $upload_dir = __DIR__ . '/Assets/uploads';
+                        if (!is_dir($upload_dir) && !mkdir($upload_dir, 0755, true)) {
+                            $message = "<p style='color: #fda4af; margin-bottom: 1rem;'>Unable to create the image upload directory.</p>";
+                        } else {
+                            $filename = 'property_' . time() . '_' . bin2hex(random_bytes(6)) . '.' . $allowed_types[$mime_type];
+                            $destination = $upload_dir . '/' . $filename;
+                            if (move_uploaded_file($_FILES['property_image']['tmp_name'], $destination)) {
+                                $image_path = 'Assets/uploads/' . $filename;
+                            } else {
+                                $message = "<p style='color: #fda4af; margin-bottom: 1rem;'>Unable to save the uploaded image.</p>";
+                            }
+                        }
+                    }
+                }
+            }
+
+            if ($message === '') {
+                $listing_stmt = $conn->prepare(
+                    "UPDATE listings SET listing_type = ?
+                     WHERE property_id = ?"
+                );
+                $listing_stmt->bind_param("si", $listing_type, $list_id);
+
+                $property_stmt = $conn->prepare(
+                    "UPDATE property_info
+                     SET property_type = ?, city = ?, street_number = ?, price = ?,
+                         size = ?, postal_code = ?, availability = ?, year_built = ?, image_path = ?
+                     WHERE property_id = ?"
+                );
+                $property_stmt->bind_param(
+                    "sssddssisi",
+                    $property_type,
+                    $city,
+                    $street_number,
+                    $price,
+                    $size,
+                    $postal_code,
+                    $availability,
+                    $year_built,
+                    $image_path,
+                    $list_id
+                );
+
+                if ($listing_stmt->execute() && $property_stmt->execute()) {
+                    $_SESSION['listing_success'] = 'Listing updated successfully!';
+                    header('Location: listing-indiv.php?property_id=' . $list_id);
+                    exit();
+                } else {
+                    $error = $listing_stmt->error ?: $property_stmt->error;
+                    $message = "<p style='color: #fda4af; margin-bottom: 1rem;'>Error saving listing: " . htmlspecialchars($error) . "</p>";
+                }
+            }
         }
     }
 ?>
@@ -243,13 +295,15 @@
             .btn-secondary {
                 width: 100%;
                 padding: 0.8rem 1.2rem;
-                border: none;
+                border: 1px solid rgba(255, 255, 255, 0.18);
                 border-radius: 10px;
-                background: var(--surface);
+                background: transparent;
                 color: #fff;
                 font-weight: 600;
                 font-size: 0.95rem;
                 cursor: pointer;
+                text-align: center;
+                text-decoration: none;
             }
 
             .btn-primary:hover {
@@ -257,9 +311,32 @@
             }
 
             .btn-secondary:hover {
-                background: var(--surface-2); 
+                background: rgba(255, 255, 255, 0.08);
             }
 
+            .button-row {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 1rem;
+                margin-top: 0.5rem;
+            }
+
+            .image-preview {
+                width: 100%;
+                max-height: 220px;
+                margin-bottom: 0.75rem;
+                border: 1px solid var(--border);
+                border-radius: 10px;
+                object-fit: cover;
+            }
+
+            @media (max-width: 720px) {
+                .form-row,
+                .form-row3,
+                .button-row {
+                    grid-template-columns: 1fr;
+                }
+            }
 
             .preview{
                 width: 40%;
@@ -319,16 +396,29 @@
             <section class="card">
                 <?php echo $message; ?>
                     <h2 class="title">Add Changes</h2>
-                    <form method="POST" action="editlisting.php">
-                        <div>
+                    <form method="POST" action="editlisting.php?property_id=<?= $list_id ?>" enctype="multipart/form-data">
                         <div class="form-row">
                             <div>
                             <label for="propertytype">Property Type</label>
-                            <input id="propertytype" name="property_type" type="text" value= "<?= htmlspecialchars($speclist['property_type']?? ''); ?>" />
+                            <select id="propertytype" name="property_type" required>
+                                <?php foreach (['Residential', 'Commercial', 'Industrial', 'Land / Agricultural'] as $property_type_option): ?>
+                                    <option value="<?= htmlspecialchars($property_type_option) ?>"
+                                        <?= ($speclist['property_type'] ?? '') === $property_type_option ? 'selected' : '' ?>>
+                                        <?= htmlspecialchars($property_type_option) ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
                             </div>
                             <div>
                             <label for="listingtype">Listing Type</label>
-                            <input id="listingtype" name="listing_type" type="text" value= "<?= htmlspecialchars($speclist['listing_type']?? ''); ?>" />
+                            <select id="listingtype" name="listing_type" required>
+                                <?php foreach (['For Sale', 'For Rent', 'For Lease'] as $listing_type_option): ?>
+                                    <option value="<?= htmlspecialchars($listing_type_option) ?>"
+                                        <?= ($speclist['listing_type'] ?? '') === $listing_type_option ? 'selected' : '' ?>>
+                                        <?= htmlspecialchars($listing_type_option) ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
                             </div>
                             </div>
                         </div>
@@ -366,11 +456,28 @@
 
                         <div class="field">
                             <label for="availInput">Availability</label>
-                            <input id="availINput" name="availability" type="text" value= "<?= htmlspecialchars($speclist['availability'] ?? '') ?>" />
+                            <select id="availInput" name="availability" required>
+                                <?php foreach (['Occupied', 'Non-Occupied'] as $availability_option): ?>
+                                    <option value="<?= htmlspecialchars($availability_option) ?>"
+                                        <?= ($speclist['availability'] ?? '') === $availability_option ? 'selected' : '' ?>>
+                                        <?= htmlspecialchars($availability_option) ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
                         </div>
 
-                        <button class="btn-primary" type="submit" name="update_listing">Update Listing</button>
-                        <button class="btn-secondary" type="button" onclick="window.location.href='listing-indiv.php?property_id=<?= $list_id ?>';">Cancel Edit</button>
+                        <div class="field">
+                            <label for="propertyImage">Property Image</label>
+                            <?php if (!empty($speclist['image_path'])): ?>
+                                <img class="image-preview" src="<?= htmlspecialchars($speclist['image_path']) ?>" alt="Current property image">
+                            <?php endif; ?>
+                            <input id="propertyImage" name="property_image" type="file"
+                                accept=".jpg,.jpeg,.png,.gif,.webp,image/jpeg,image/png,image/gif,image/webp">
+                        </div>
+
+                        <div class="button-row">
+                            <button class="btn-primary" type="submit" name="update_listing">Update Listing</button>
+                            <a class="btn-secondary" href="listing-indiv.php?property_id=<?= $list_id ?>">Cancel Edit</a>
                         </div>
                     </form>
                 </section>

@@ -125,12 +125,12 @@ if (isset($_POST['update'])) {
 }
 
 // Delete function
-if (isset($_GET['delete'])) {
+if (isset($_POST['delete_transaction']) || isset($_GET['delete'])) {
     if ($is_client) {
         http_response_code(403);
         exit('Clients cannot delete transactions.');
     }
-    $id = $_GET['delete'];
+    $id = (int) ($_POST['delete_transaction'] ?? $_GET['delete']);
     $stmt = mysqli_prepare($conn, "DELETE FROM transactions WHERE transaction_id = ?");
     mysqli_stmt_bind_param($stmt, "i", $id);
     if (mysqli_stmt_execute($stmt)) {
@@ -268,14 +268,133 @@ $transactions = mysqli_fetch_all($trans_res, MYSQLI_ASSOC);
       font-size: 0.9rem;
     }
     .alert-success {
-      background: rgba(34, 197, 94, 0.15);
-      border: 1px solid rgba(34, 197, 94, 0.35);
-      color: #86efac;
+      background: rgba(73, 196, 125, 0.5);
+      border: 1px solid rgba(64, 105, 80, 0.49);
+      color: #000000;
     }
     .alert-error {
       background: var(--accent-soft);
       border: 1px solid rgba(225, 29, 72, 0.35);
       color: #fda4af;
+    }
+
+    .popup-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.45);
+      justify-content: center;
+      align-items: center;
+      z-index: 9999;
+      padding: 20px;
+    }
+
+    .popup-overlay.show {
+      display: flex;
+    }
+
+    .popup-box {
+      background: #fffdf8;
+      width: 100%;
+      max-width: 420px;
+      padding: 30px;
+      border-radius: 16px;
+      text-align: center;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.15);
+      animation: popupFade 0.2s ease;
+    }
+
+    .popup-icon {
+      font-size: 45px;
+      margin-bottom: 12px;
+    }
+
+    .popup-box h3 {
+      color: #3e352b;
+      margin-bottom: 10px;
+    }
+
+    .popup-box p {
+      color: #887b6c;
+      font-size: 14px;
+      margin-bottom: 22px;
+    }
+
+    .popup-actions {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .popup-actions button {
+      padding: 10px 20px;
+      border-radius: 8px;
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .popup-cancel {
+      background: #eee5d7;
+      color: #6f5a42;
+    }
+
+    .popup-confirm {
+      background: #b94a48;
+      color: white;
+    }
+
+    .popup-confirm:hover {
+      background: #963b39;
+    }
+
+    .toast-notification {
+      position: fixed;
+      top: 25px;
+      right: 25px;
+      min-width: 300px;
+      max-width: calc(100% - 40px);
+      padding: 16px 20px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      z-index: 10000;
+      box-shadow: 0 5px 20px rgba(0, 0, 0, 0.12);
+      animation: popupFade 0.3s ease;
+    }
+
+    .toast-notification.success {
+      background: #e5f3e8;
+      border: 1px solid #b7d9bd;
+      color: #286638;
+    }
+
+    .toast-icon {
+      font-size: 22px;
+      font-weight: bold;
+    }
+
+    .toast-notification button {
+      margin-left: auto;
+      border: none;
+      background: none;
+      font-size: 20px;
+      cursor: pointer;
+      color: inherit;
+    }
+
+    @keyframes popupFade {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 480px) {
+      .toast-notification {
+        left: 20px;
+        right: 20px;
+        min-width: auto;
+      }
     }
 
     .card {
@@ -496,12 +615,6 @@ $transactions = mysqli_fetch_all($trans_res, MYSQLI_ASSOC);
       <?php endif; ?>
     </div>
 
-    <?php if (!empty($success_msg)): ?>
-      <div class="alert alert-success">
-        <?= htmlspecialchars($success_msg) ?>
-      </div>
-    <?php endif; ?>
-
     <?php if ($error_msg): ?>
       <div class="alert alert-error"><?php echo htmlspecialchars($error_msg); ?></div>
     <?php endif; ?>
@@ -651,7 +764,13 @@ $transactions = mysqli_fetch_all($trans_res, MYSQLI_ASSOC);
                   <?php if ($is_agent): ?>
                     <td class="actions">
                       <a href="Transactions.php?edit=<?php echo urlencode($row['transaction_id']); ?>" class="btn btn-sm btn-edit">Edit</a>
-                      <a href="Transactions.php?delete=<?php echo urlencode($row['transaction_id']); ?>" class="btn btn-sm btn-delete" onclick="return confirm('Delete transaction #<?php echo htmlspecialchars($row['transaction_id']); ?>?');">Delete</a>
+                      <form method="POST" action="Transactions.php" class="confirm-delete-action"
+                        data-title="Delete Transaction?"
+                        data-message="Are you sure you want to permanently delete transaction #<?= htmlspecialchars($row['transaction_id']) ?>?"
+                        style="display:inline;">
+                        <input type="hidden" name="delete_transaction" value="<?= (int) $row['transaction_id'] ?>">
+                        <button type="submit" class="btn btn-sm btn-delete">Delete</button>
+                      </form>
                     </td>
                   <?php endif; ?>
                 </tr>
@@ -666,6 +785,69 @@ $transactions = mysqli_fetch_all($trans_res, MYSQLI_ASSOC);
       </div>
     </section>
   </main>
-  
+
+  <div class="popup-overlay" id="confirmPopup">
+    <div class="popup-box">
+      <h3 id="popupTitle">Delete Transaction?</h3>
+      <p id="popupMessage">Are you sure you want to continue?</p>
+      <div class="popup-actions">
+        <button type="button" class="popup-cancel" onclick="closePopup()">Cancel</button>
+        <button type="button" class="popup-confirm" id="confirmButton">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <?php if (!empty($success_msg)): ?>
+    <div class="toast-notification success" id="toastNotification" role="status">
+      <span class="toast-icon">✓</span>
+      <span><?= htmlspecialchars($success_msg) ?></span>
+      <button type="button" onclick="closeToast()" aria-label="Close notification">&times;</button>
+    </div>
+  <?php endif; ?>
+
+  <script>
+    let selectedDeleteForm = null;
+    const confirmPopup = document.getElementById('confirmPopup');
+    const confirmButton = document.getElementById('confirmButton');
+
+    document.querySelectorAll('.confirm-delete-action').forEach(form => {
+      form.addEventListener('submit', function (event) {
+        event.preventDefault();
+        selectedDeleteForm = this;
+        document.getElementById('popupTitle').textContent = this.dataset.title;
+        document.getElementById('popupMessage').textContent = this.dataset.message;
+        confirmPopup.classList.add('show');
+      });
+    });
+
+    confirmButton.addEventListener('click', function () {
+      if (selectedDeleteForm) {
+        selectedDeleteForm.submit();
+      }
+    });
+
+    function closePopup() {
+      confirmPopup.classList.remove('show');
+      selectedDeleteForm = null;
+    }
+
+    confirmPopup.addEventListener('click', function (event) {
+      if (event.target === confirmPopup) {
+        closePopup();
+      }
+    });
+
+    function closeToast() {
+      const toast = document.getElementById('toastNotification');
+      if (toast) {
+        toast.remove();
+      }
+    }
+
+    const toast = document.getElementById('toastNotification');
+    if (toast) {
+      setTimeout(closeToast, 4000);
+    }
+  </script>
 </body>
 </html>

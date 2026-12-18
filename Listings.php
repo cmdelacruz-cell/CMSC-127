@@ -5,18 +5,50 @@
         isset($_SESSION['user_id'])
         && ($_SESSION['account_type'] ?? '') === 'agent'
     ) ? (int) $_SESSION['user_id'] : 0;
+    $can_add_listing = $agent_id > 0;
 
     $conn = new mysqli('127.0.0.1', 'root', '', 'realestate_db');
     if ($conn->connect_error) {
         die("Connection failed: " . $conn->connect_error);
     }
 
+    $search_term = trim($_GET['q'] ?? '');
     $sql = "SELECT listings.*, property_info.*
             FROM listings
             INNER JOIN property_info
-              ON listings.property_id = property_info.property_id
-            ORDER BY listings.listing_id DESC";
-    $result = $conn->query($sql);
+              ON listings.property_id = property_info.property_id";
+
+    if ($search_term !== '') {
+        $sql .= " WHERE
+                    listings.listing_id LIKE ?
+                    OR listings.property_id LIKE ?
+                    OR property_info.property_type LIKE ?
+                    OR property_info.city LIKE ?
+                    OR property_info.postal_code LIKE ?
+                    OR property_info.street_number LIKE ?
+                    OR listings.listing_type LIKE ?";
+    }
+
+    $sql .= " ORDER BY listings.listing_id DESC";
+
+    if ($search_term !== '') {
+        $search_stmt = $conn->prepare($sql);
+        $search_value = '%' . $search_term . '%';
+        $search_stmt->bind_param(
+            "sssssss",
+            $search_value,
+            $search_value,
+            $search_value,
+            $search_value,
+            $search_value,
+            $search_value,
+            $search_value
+        );
+        $search_stmt->execute();
+        $result = $search_stmt->get_result();
+    } else {
+        $result = $conn->query($sql);
+    }
 
     $agents = [];
     $agent_result = $conn->query(
@@ -30,8 +62,15 @@
     }
 
     $message = "";
+    $listing_success = '';
+    if (!empty($_SESSION['listing_success'])) {
+        $listing_success = $_SESSION['listing_success'];
+        unset($_SESSION['listing_success']);
+    }
 
-    if (isset($_POST['submit_listing'])) {
+    if (isset($_POST['submit_listing']) && !$can_add_listing) {
+        $message = "<p style='color: #fda4af; margin-bottom: 1rem;'>Please log in as an agent before adding a listing.</p>";
+    } elseif (isset($_POST['submit_listing'])) {
         $selected_agent_id = (int) ($_POST['agent_id'] ?? 0);
         $agent_exists = false;
 
@@ -61,7 +100,9 @@
         $image_path = null;
         $upload_error = '';
 
-        if ($property_type === '' || !in_array($listing_type, ['For Sale', 'For Rent', 'For Lease'], true) || $city === ''
+        $property_types = ['Residential', 'Commercial', 'Industrial', 'Land / Agricultural'];
+
+        if (!in_array($property_type, $property_types, true) || !in_array($listing_type, ['For Sale', 'For Rent', 'For Lease'], true) || $city === ''
             || $street_number === '' || $price <= 0 || $postal_code === ''
             || $size <= 0 || !in_array($availability, ['Occupied', 'Non-Occupied'], true) || $year_built <= 0
         ) {
@@ -230,8 +271,8 @@
                 padding: 0.3rem 0.85rem;
                 border-radius: 999px;
                 background: var(--accent-soft);
-                border: 1px solid rgba(225, 29, 72, 0.35);
-                color: #fda4af;
+                border: 1px solid rgba(15, 12, 12, 0.35);
+                color: #000000;
                 font-size: 0.8rem;
                 margin-bottom: 0.75rem;
             }
@@ -413,6 +454,28 @@
 
         <main class="listings">
             <h1>Listings</h1>
+            <?php if ($listing_success !== ''): ?>
+                <p style="margin-bottom: 1rem; padding: 0.8rem 1rem; border: 1px solid rgba(134, 239, 172, 0.35); border-radius: 10px; background: rgba(34, 197, 94, 0.12); color: #86efac; font-weight: 600;" role="status">
+                    <?= htmlspecialchars($listing_success) ?>
+                </p>
+            <?php endif; ?>
+            <form action="Listings.php" method="get" role="search" style="margin: 1rem 0; display: flex; gap: 0.5rem;">
+                <input
+                    type="search"
+                    name="q"
+                    value="<?= htmlspecialchars($search_term) ?>"
+                    placeholder="Search by location or ID"
+                    aria-label="Search listings by location or ID"
+                    autocomplete="off"
+                    style="flex: 1; min-width: 0; padding: 0.75rem 1rem; border: 1px solid var(--border); border-radius: 8px;"
+                >
+                <button type="submit" style="padding: 0.75rem 1.25rem; border: 0; border-radius: 8px; background: var(--accent); color: white; cursor: pointer;">Search</button>
+            </form>
+            <?php if ($search_term !== ''): ?>
+                <p style="margin-bottom: 1rem; color: var(--muted);">
+                    Results for "<?= htmlspecialchars($search_term) ?>"
+                </p>
+            <?php endif; ?>
             <?php
             if (mysqli_num_rows($result) > 0) {
                 while ($row = mysqli_fetch_assoc($result)) {
@@ -440,6 +503,7 @@
             <span class="pill">Offer someone's next home</span>
             <h1>List an Offer</h1>
 
+            <?php if ($can_add_listing): ?>
             <div class="grid">
                 <section class="card">
                     <?php echo $message; ?>
@@ -448,7 +512,15 @@
                         <div class="form-row">
                             <div>
                             <label for="propertytype">Property Type</label>
-                            <input id="propertytype" name="property_type" type="text" required />
+                            <select id="propertytype" name="property_type" required>
+                                <option value="">Select property type</option>
+                                <?php foreach (['Residential', 'Commercial', 'Industrial', 'Land / Agricultural'] as $property_type_option): ?>
+                                    <option value="<?= htmlspecialchars($property_type_option) ?>"
+                                        <?= (($_POST['property_type'] ?? '') === $property_type_option) ? 'selected' : '' ?>>
+                                        <?= htmlspecialchars($property_type_option) ?>
+                                    </option>
+                                <?php endforeach; ?>
+                            </select>
                             </div>
                             <div>
                             <label for="listingtype">Listing Type</label>
@@ -526,10 +598,17 @@
 
         
 
-                        <button class="btn-primary" type="submit" name="submit_listing">Add for Reviewing</button>
+                        <button class="btn-primary" type="submit" name="submit_listing">Add New Listing</button>
                     </form>
                 </section>
             </div>
+            <?php else: ?>
+            <div class="grid">
+                <section class="card">
+                    <?php echo $message ?: "<p>Please <a href='loginpage.php' style='color: #e11d48;'>log in as an agent</a> to add a listing.</p>"; ?>
+                </section>
+            </div>
+            <?php endif; ?>
         </main>
     </body>
 </html>

@@ -15,9 +15,9 @@
             FROM listings
             INNER JOIN property_info
               ON listings.property_id = property_info.property_id
-            WHERE listings.property_id = ? AND listings.agent_id = ?;";
+            WHERE listings.property_id = ?;";
     $stmt = $conn->prepare($sql);
-    $stmt->bind_param("ii", $list_id, $agent_id);
+    $stmt->bind_param("i", $list_id);
     $stmt->execute();
     $result = $stmt->get_result();
     $speclist = $result->fetch_assoc();
@@ -28,27 +28,66 @@
 
     if (isset($_POST['delete_listing'])) {
         $id = (int)$_POST['property_id'];
-        $conn->begin_transaction();
+        $listing_id = 0;
 
-        $listing_stmt = $conn->prepare(
-            "DELETE FROM listings WHERE property_id = ? AND agent_id = ?"
+        $listing_lookup = $conn->prepare(
+            "SELECT listing_id FROM listings WHERE property_id = ? LIMIT 1"
         );
-        $listing_stmt->bind_param("ii", $id, $agent_id);
+        $listing_lookup->bind_param("i", $id);
+        $listing_lookup->execute();
+        $listing_lookup->bind_result($listing_id);
+        $listing_lookup->fetch();
+        $listing_lookup->close();
 
-        $property_stmt = $conn->prepare(
-            "DELETE FROM property_info WHERE property_id = ? AND agent_id = ?"
-        );
-        $property_stmt->bind_param("ii", $id, $agent_id);
-
-        if ($listing_stmt->execute() && $property_stmt->execute()
-            && $listing_stmt->affected_rows > 0
-        ) {
-            $conn->commit();
-            $message = "<p style='color: #86efac; margin-bottom: 1rem;'>Deleted successfully!</p>";
+        if ($listing_id <= 0) {
+            $message = "<p style='color: #fda4af; margin-bottom: 1rem;'>Listing not found.</p>";
         } else {
-            $conn->rollback();
-            $error = $listing_stmt->error ?: $property_stmt->error;
-            $message = "<p style='color: #fda4af; margin-bottom: 1rem;'>Error or listing not found. " . htmlspecialchars($error) . "</p>";
+            $conn->begin_transaction();
+
+            try {
+                $viewing_stmt = $conn->prepare(
+                    "DELETE FROM viewings WHERE listing_id = ?"
+                );
+                $viewing_stmt->bind_param("i", $listing_id);
+                $viewing_stmt->execute();
+                $viewing_stmt->close();
+
+                $transaction_stmt = $conn->prepare(
+                    "DELETE FROM transactions WHERE listing_id = ?"
+                );
+                $transaction_stmt->bind_param("i", $listing_id);
+                $transaction_stmt->execute();
+                $transaction_stmt->close();
+
+                $listing_stmt = $conn->prepare(
+                    "DELETE FROM listings WHERE listing_id = ?"
+                );
+                $listing_stmt->bind_param("i", $listing_id);
+                $listing_stmt->execute();
+                $listing_deleted = $listing_stmt->affected_rows > 0;
+                $listing_stmt->close();
+
+                $property_stmt = $conn->prepare(
+                    "DELETE FROM property_info WHERE property_id = ?"
+                );
+                $property_stmt->bind_param("i", $id);
+                $property_stmt->execute();
+                $property_stmt->close();
+
+                if (!$listing_deleted) {
+                    throw new RuntimeException('Listing not found.');
+                }
+
+                $conn->commit();
+                $_SESSION['listing_success'] = 'Listing deleted successfully!';
+                header('Location: Listings.php');
+                exit();
+            } catch (Throwable $error) {
+                $conn->rollback();
+                $message = "<p style='color: #fda4af; margin-bottom: 1rem;'>Error deleting listing: "
+                    . htmlspecialchars($error->getMessage())
+                    . "</p>";
+            }
         }
     }
 ?>
@@ -112,8 +151,8 @@
                 padding: 0.3rem 0.85rem;
                 border-radius: 999px;
                 background: var(--accent-soft);
-                border: 1px solid rgba(225, 29, 72, 0.35);
-                color: #fda4af;
+                border: 1px solid rgba(29, 19, 22, 0.35);
+                color: #6e1f29;
                 font-size: 0.8rem;
                 margin-bottom: 0.75rem;
             }
@@ -200,7 +239,7 @@
 
             .btn-primary {
                 width: 100%;
-                padding: 0.8rem 1.2rem;
+                padding: 1rem 1.2rem;
                 border: none;
                 border-radius: 10px;
                 background: var(--accent);
@@ -228,6 +267,13 @@
 
             .btn-secondary:hover {
                 background: var(--surface-2); 
+            }
+
+            .delete-actions {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 1rem;
+                margin-top: 1rem;
             }
 
             .preview{
@@ -286,11 +332,13 @@
             <h1 class="title">Delete Listing?</h1>
 
             <div class="card">
-                <form method="POST" action="deletelisting.php">
+                <form method="POST" action="deletelisting.php?property_id=<?= $list_id ?>">
                     <input type="hidden" name="property_id" value="<?= (int) $list_id ?>">
                     <?= $message ?>
-                    <button class="btn-primary" type="submit" name="delete_listing">Confirm Delete</button>
-                    <button class="btn-secondary" type="button" onclick="window.location.href='listing-indiv.php?property_id=<?= $list_id ?>';">Cancel</button>
+                    <div class="delete-actions">
+                        <button class="btn-primary" type="submit" name="delete_listing">Confirm Delete</button>
+                        <button class="btn-secondary" type="button" onclick="window.location.href='listing-indiv.php?property_id=<?= $list_id ?>';">Cancel</button>
+                    </div>
                 </form>
             </div>
         </main>

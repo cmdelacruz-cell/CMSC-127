@@ -1,17 +1,22 @@
 
 :root {
-  --bg: #f5f0e6;
-  --surface: #fffdf8;
-  --surface-2: #f4eee3;
-  --border: #e3d8c7;
-  --text: #3e352b;
-  --muted: #887b6c;
-  --accent: #8b7355;
-  --accent-hover: #6f5a42;
-  --accent-soft: #eee5d7;
+    --bg: #f5f0e6;
+    --surface: #fffdf8;
+    --surface-2: #f4eee3;
+    --border: #e3d8c7;
+    --text: #3e352b;
+    --muted: #887b6c;
+    --accent: #8b7355;
+    --accent-hover: #6f5a42;
+    --accent-soft: #eee5d7;
 }
 
-* { box-sizing: border-box; margin: 0; padding: 0; }
+/* GLOBAL */
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
 
 body {
     font-family: 'Inter', serif;
@@ -21,6 +26,7 @@ body {
     line-height: 1.5;
 }
 
+/* NAVIGATION */
 .navbar {
     display: flex;
     align-items: center;
@@ -31,10 +37,10 @@ body {
 }
 
 .brand {
-    font-weight: 700;
-    font-size: 1.1rem;
-    text-decoration: none;
     color: var(--text);
+    font-size: 1.1rem;
+    font-weight: 700;
+    text-decoration: none;
 }
 
 .nav-links {
@@ -49,28 +55,30 @@ body {
     text-decoration: none;
 }
 
-.nav-links a.active,
-.nav-links a:hover {
+.nav-links a:hover,
+.nav-links a.active {
     color: var(--text);
 }
 
+/* MAIN CONTAINER */
 .container {
     max-width: 1040px;
     margin: 2.5rem auto;
     padding: 0 1.5rem;
 }
 
+/* PROFILE HEADER */
 .profile-header {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 1.25rem;
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: 18px;
-    padding: 1.5rem;
-    margin-bottom: 1.5rem;
 }
 
 .identity {
@@ -80,16 +88,16 @@ body {
 }
 
 .avatar {
-    width: 60px;
-    height: 60px;
-    border-radius: 50%;
-    background: var(--accent-soft);
-    border: 1px solid var(--border);
-    color: var(--accent);
     display: grid;
     place-items: center;
-    font-weight: 700;
+    width: 60px;
+    height: 60px;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: var(--accent-soft);
+    color: var(--accent);
     font-size: 1.25rem;
+    font-weight: 700;
 }
 
 .stats {
@@ -98,12 +106,12 @@ body {
 }
 
 .stat-box {
+    min-width: 105px;
+    padding: 0.75rem 1.1rem;
     background: var(--surface-2);
     border: 1px solid var(--border);
     border-radius: 12px;
-    padding: 0.75rem 1.1rem;
     text-align: center;
-    min-width: 105px;
 }
 
 .stat-num {
@@ -112,40 +120,44 @@ body {
 }
 
 .stat-label {
-    font-size: 0.78rem;
     color: var(--muted);
+    font-size: 0.78rem;
 }
 
+/* FORM FIELDS */
 .field {
     margin-bottom: 1rem;
 }
 
 label {
     display: block;
-    font-size: 0.85rem;
-    color: var(--muted);
     margin-bottom: 0.4rem;
+    color: var(--muted);
+    font-size: 0.85rem;
 }
 
-input, select {
+input,
+select {
     width: 100%;
     padding: 0.7rem 0.85rem;
-    border-radius: 10px;
     border: 1px solid var(--border);
+    border-radius: 10px;
     background: var(--surface-2);
     color: var(--text);
     font-size: 0.95rem;
 }
 
+/* PRIMARY BUTTON */
 .btn-primary {
     padding: 0.75rem 1.2rem;
     border: none;
     border-radius: 10px;
     background: var(--accent);
     color: #fff;
-    font-weight: 600;
     font-size: 0.92rem;
+    font-weight: 600;
     cursor: pointer;
+    transition: background 0.2s ease;
 }
 
 .btn-primary:hover {
@@ -157,11 +169,11 @@ input, select {
     display: flex;
     gap: 10px;
     padding: 12px;
+    margin-bottom: 20px;
+    overflow-x: auto;
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: 14px;
-    margin-bottom: 20px;
-    overflow-x: auto;
 }
 
 .profile-tab {
@@ -175,6 +187,7 @@ input, select {
     font-weight: 600;
     cursor: pointer;
     white-space: nowrap;
+    transition: background 0.2s ease, color 0.2s ease;
 }
 
 .profile-tab:hover {
@@ -184,9 +197,10 @@ input, select {
 
 .profile-tab.active {
     background: var(--accent);
-    color: white;
+    color: #fff;
 }
 
+/* TAB CONTENT */
 .tab-content {
     display: none;
     animation: fadeIn 0.25s ease;
@@ -196,22 +210,11 @@ input, select {
     display: block;
 }
 
-@keyframes fadeIn {
-    from {
-        opacity: 0;
-        transform: translateY(5px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
-}
-
 .tab-card {
+    padding: 25px;
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: 16px;
-    padding: 25px;
 }
 
 .tab-card h2 {
@@ -219,27 +222,27 @@ input, select {
     font-size: 1.2rem;
 }
 
-@media(max-width:600px) {
-    .profile-tabs {
-        gap: 5px;
-        padding: 8px;
+/* ANIMATION */
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(5px);
     }
 
-    .profile-tab {
-        padding: 10px;
-        font-size: 11px;
+    to {
+        opacity: 1;
+        transform: translateY(0);
     }
 }
 
 /* BACKUP SECTION */
 .backup-item {
     display: flex;
-    justify-content: space-between;
     align-items: center;
+    justify-content: space-between;
     gap: 20px;
     padding: 1.2rem;
     margin-bottom: 1rem;
-
     background: var(--surface-2);
     border: 1px solid var(--border);
     border-radius: 12px;
@@ -250,9 +253,9 @@ input, select {
 }
 
 .backup-info h3 {
+    margin-bottom: 0.35rem;
     color: var(--text);
     font-size: 1rem;
-    margin-bottom: 0.35rem;
 }
 
 .backup-info p {
@@ -260,26 +263,125 @@ input, select {
     font-size: 0.88rem;
 }
 
+.backup-item form {
+    margin: 0;
+}
+
+.backup-history {
+    margin-top: 1.25rem;
+    padding: 1.2rem;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+}
+
+.backup-history-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 1rem;
+}
+
+.backup-history-heading h3 {
+    margin-bottom: 0.35rem;
+    color: var(--text);
+    font-size: 1rem;
+}
+
+.backup-history-heading p {
+    color: var(--muted);
+    font-size: 0.88rem;
+}
+
+.backup-count {
+    padding: 6px 10px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 0.78rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.backup-table-wrap {
+    overflow-x: auto;
+}
+
+.backup-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.85rem;
+}
+
+.backup-table th,
+.backup-table td {
+    padding: 10px;
+    border-bottom: 1px solid var(--border);
+    text-align: left;
+    white-space: nowrap;
+}
+
+.backup-table th {
+    color: var(--muted);
+    background: var(--surface);
+}
+
+.backup-actions {
+    display: flex;
+    gap: 6px;
+}
+
+.backup-actions form {
+    margin: 0;
+}
+
+.backup-action {
+    border: 0;
+    border-radius: 6px;
+    padding: 7px 9px;
+    color: #fff;
+    font-size: 0.75rem;
+    cursor: pointer;
+}
+
+.backup-action.download {
+    background: #4c6fff;
+}
+
+.backup-action.restore {
+    background: #3a9d66;
+}
+
+.backup-action.delete {
+    background: #c84d4d;
+}
+
+.backup-empty {
+    padding: 25px;
+    border: 1px dashed var(--border);
+    border-radius: 8px;
+    color: var(--muted);
+    text-align: center;
+}
+
+/* BACKUP BUTTONS */
 .backup-btn {
     display: inline-flex;
-    justify-content: center;
     align-items: center;
+    justify-content: center;
     min-width: 140px;
     padding: 12px 18px;
-
-    background: var(--accent);
-    color: #ffffff !important;
-
     border: 1px solid var(--accent);
     border-radius: 9px;
-
-    text-decoration: none !important;
+    background: var(--accent);
+    color: #fff !important;
     font-size: 0.88rem;
     font-weight: 600;
-
+    text-decoration: none !important;
     white-space: nowrap;
     cursor: pointer;
-    transition: 0.2s ease;
+    transition: background 0.2s ease, border-color 0.2s ease;
 }
 
 .backup-btn:hover {
@@ -290,20 +392,173 @@ input, select {
 .backup-btn.secondary {
     background: var(--surface);
     color: var(--accent) !important;
-    border: 1px solid var(--accent);
 }
 
 .backup-btn.secondary:hover {
     background: var(--accent-soft);
 }
 
+/* BACKUP NOTIFICATION */
+.notification {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 15px;
+    margin-bottom: 20px;
+    border-radius: 10px;
+    animation: fadeIn 0.3s ease;
+}
+
+.notification.success {
+    background: #e5f3e8;
+    border: 1px solid #b7d9bd;
+    color: #286638;
+}
+
+.notification-icon {
+    display: grid;
+    place-items: center;
+    width: 30px;
+    height: 30px;
+    flex-shrink: 0;
+    border-radius: 50%;
+    background: #286638;
+    color: #fff;
+    font-weight: bold;
+}
+
+.notification p {
+    margin-top: 3px;
+    font-size: 0.85rem;
+}
+
+.notification-close {
+    margin-left: auto;
+    padding: 0 5px;
+    border: none;
+    background: transparent;
+    color: inherit;
+    font-size: 1.4rem;
+    cursor: pointer;
+    transition: opacity 0.2s ease;
+}
+
+.notification-close:hover {
+    opacity: 0.6;
+}
+
 /* RESPONSIVE */
 @media (max-width: 600px) {
+    .profile-tabs {
+        gap: 5px;
+        padding: 8px;
+    }
+
+    .profile-tab {
+        padding: 10px;
+        font-size: 11px;
+    }
+
     .backup-item {
         flex-direction: column;
         align-items: flex-start;
     }
+
     .backup-btn {
         width: 100%;
     }
+
+    .backup-item form {
+        width: 100%;
+    }
+}
+
+@media (max-width: 768px) {
+    .container {
+        padding: 0 15px;
+    }
+
+    .navbar {
+        padding: 1rem;
+    }
+}
+
+.notification.error {
+    background: #fce8e6;
+    border: 1px solid #efb5b0;
+    color: #a83232;
+}
+
+.notification.error .notification-icon {
+    background: #a83232;
+}
+
+/* BACKUP CONFIRMATION POPUP */
+.backup-popup-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+    background: rgba(0, 0, 0, 0.45);
+}
+
+.backup-popup-overlay.show {
+    display: flex;
+}
+
+.backup-popup {
+    width: 100%;
+    max-width: 420px;
+    padding: 30px;
+    border-radius: 16px;
+    background: var(--surface);
+    text-align: center;
+    box-shadow: 0 8px 30px rgba(0, 0, 0, 0.18);
+}
+
+.backup-popup-icon {
+    font-size: 42px;
+    margin-bottom: 10px;
+}
+
+.backup-popup h3 {
+    margin-bottom: 8px;
+    color: var(--text);
+}
+
+.backup-popup p {
+    margin-bottom: 20px;
+    color: var(--muted);
+}
+
+.backup-popup-actions {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+}
+
+.backup-popup-actions button {
+    min-width: 110px;
+    padding: 10px 18px;
+    border: 0;
+    border-radius: 8px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.backup-popup-cancel {
+    background: var(--surface-2);
+    color: var(--text);
+}
+
+.backup-popup-confirm {
+    background: var(--accent);
+    color: #fff;
+}
+
+.backup-popup-confirm.danger {
+    background: #c84d4d;
 }

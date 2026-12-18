@@ -2,9 +2,22 @@
     session_start();
     include 'db.php';
 
+    // Retrieve one-time backup notifications
+    $backup_success = $_SESSION['backup_success'] ?? null;
+    $backup_error = $_SESSION['backup_error'] ?? null;
+
+    unset($_SESSION['backup_success'], $_SESSION['backup_error']);
+
+    // Generate CSRF token
+    if (empty($_SESSION['csrf_token'])) {
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+    }
+
     //Checks if agent
-    if (!isset($_SESSION['user_id']) ||
-        $_SESSION['account_type'] !== 'agent') {
+    if (
+        !isset($_SESSION['user_id']) ||
+        ($_SESSION['account_type'] ?? '') !== 'agent'
+    ) {
         header("Location: index.php");
         exit();
     }
@@ -56,11 +69,45 @@
     if (empty($initials)) {
         $initials = 'U';
     }
+
+    // Retrieve saved database backups for the Backup tab
+    $backup_dir = __DIR__ . '/admin/backups/';
+    $backups = [];
+
+    if (is_dir($backup_dir)) {
+        foreach (glob($backup_dir . 'balay_backup_*.sql') ?: [] as $filepath) {
+            if (!is_file($filepath)) {
+                continue;
+            }
+
+            $backups[] = [
+                'filename' => basename($filepath),
+                'date' => filemtime($filepath),
+                'size' => filesize($filepath)
+            ];
+        }
+    }
+
+    usort($backups, function ($a, $b) {
+        return $b['date'] <=> $a['date'];
+    });
+
+    function formatBackupSize($bytes) {
+        if ($bytes >= 1048576) {
+            return number_format($bytes / 1048576, 2) . ' MB';
+        }
+
+        if ($bytes >= 1024) {
+            return number_format($bytes / 1024, 2) . ' KB';
+        }
+
+        return $bytes . ' bytes';
+    }
 ?>
 
 <!DOCTYPE html>
 <html lang="en">
-    
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -210,50 +257,256 @@
 <section id="backup" class="tab-content">
     <div class="tab-card">
         <h2>Backup and Recovery</h2>
+
+<?php if ($backup_success): ?>
+    <div class="notification success" id="backupNotification">
+        <span class="notification-icon">✓</span>
+
+        <div>
+            <strong>Backup Successful!</strong>
+            <p><?= htmlspecialchars($backup_success) ?></p>
+        </div>
+
+        <button
+            type="button"
+            onclick="closeNotification()"
+            class="notification-close">
+            &times;
+        </button>
+    </div>
+
+<?php elseif ($backup_error): ?>
+    <div class="notification error" id="backupNotification">
+        <span class="notification-icon">✕</span>
+
+        <div>
+            <strong>Backup Failed!</strong>
+            <p><?= htmlspecialchars($backup_error) ?></p>
+        </div>
+
+        <button
+            type="button"
+            onclick="closeNotification()"
+            class="notification-close">
+            &times;
+        </button>
+    </div>
+<?php endif; ?>
+
         <!-- CREATE BACKUP -->
         <div class="backup-item">
             <div class="backup-info">
                 <h3>Database Backup</h3>
-                <p>Export and download the current database backup file.</p>
-        </div>
-            <a href="admin/backup.php" class="backup-btn">Create Backup</a>
-        </div>
-        <!-- VIEW BACKUPS -->
-        <div class="backup-item">
-            <div class="backup-info">
-                <h3>Backup History</h3>
-                <p>View previously created database backup files.</p>
+                <p>Create and save a backup of the current database.</p>
             </div>
-            <a href="admin/backup.php" class="backup-btn secondary">View Backups</a>
+
+            <form action="admin/backup.php" method="POST">
+                <input type="hidden"
+                    name="csrf_token"
+                    value="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
+
+                <input type="hidden"
+                    name="redirect_to"
+                    value="profile">
+
+                <button type="submit" class="backup-btn">
+                    Create Backup
+                </button>
+            </form>
         </div>
-        <!-- RESTORE DATABASE-->
-        <div class="backup-item">
-            <div class="backup-info">
-                <h3>Database Recovery</h3>
-                <p>Restore your database from a previously saved backup file.</p>
+
+        <!-- BACKUP HISTORY -->
+        <div class="backup-history">
+            <div class="backup-history-heading">
+                <div>
+                    <h3>Backup History</h3>
+                    <p>View, download, restore, or delete saved backups.</p>
+                </div>
+                <span class="backup-count"><?= count($backups) ?> Backup(s)</span>
             </div>
-            <a href="admin/backup.php" class="backup-btn secondary">Restore Database</a>
+
+            <?php if (!empty($backups)): ?>
+                <div class="backup-table-wrap">
+                    <table class="backup-table">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                <th>Backup Filename</th>
+                                <th>Date Created</th>
+                                <th>File Size</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($backups as $index => $backup): ?>
+                                <tr>
+                                    <td><?= $index + 1 ?></td>
+                                    <td><?= htmlspecialchars($backup['filename']) ?></td>
+                                    <td><?= date('F d, Y h:i A', $backup['date']) ?></td>
+                                    <td><?= formatBackupSize($backup['size']) ?></td>
+                                    <td>
+                                        <div class="backup-actions">
+                                            <form action="admin/backup_history.php" method="POST">
+                                                <input type="hidden" name="csrf_token"
+                                                    value="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
+                                                <input type="hidden" name="download_backup"
+                                                    value="<?= htmlspecialchars($backup['filename']) ?>">
+                                                <button type="submit" class="backup-action download">Download</button>
+                                            </form>
+
+                                            <form action="admin/backup_history.php"
+                                                method="POST"
+                                                class="backup-confirm-form"
+                                                data-action="restore"
+                                                data-title="Restore Database?"
+                                                data-message="This will replace your current database data. Are you sure you want to continue?">
+                                                <input type="hidden" name="csrf_token"
+                                                    value="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
+                                                <input type="hidden" name="restore_backup"
+                                                    value="<?= htmlspecialchars($backup['filename']) ?>">
+                                                <button type="submit" class="backup-action restore">Restore</button>
+                                            </form>
+
+                                            <form action="admin/backup_history.php"
+                                                method="POST"
+                                                class="backup-confirm-form"
+                                                data-action="delete"
+                                                data-title="Delete Backup?"
+                                                data-message="Are you sure you want to permanently delete this backup file?">
+                                                <input type="hidden" name="csrf_token"
+                                                    value="<?= htmlspecialchars($_SESSION['csrf_token']) ?>">
+                                                <input type="hidden" name="delete_backup"
+                                                    value="<?= htmlspecialchars($backup['filename']) ?>">
+                                                <button type="submit" class="backup-action delete">Delete</button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            <?php else: ?>
+                <div class="backup-empty">
+                    <p>No backup files found.</p>
+                </div>
+            <?php endif; ?>
         </div>
+
     </div>
 </section>
 </main>
 
+    <div class="backup-popup-overlay" id="backupConfirmPopup" role="dialog"
+        aria-modal="true" aria-labelledby="backupPopupTitle">
+        <div class="backup-popup">
+            <div class="backup-popup-icon" id="backupPopupIcon">⚠</div>
+            <h3 id="backupPopupTitle">Confirm Action</h3>
+            <p id="backupPopupMessage">Are you sure you want to continue?</p>
+            <div class="backup-popup-actions">
+                <button type="button" class="backup-popup-cancel" id="backupPopupCancel">
+                    Cancel
+                </button>
+                <button type="button" class="backup-popup-confirm" id="backupPopupConfirm">
+                    Confirm
+                </button>
+            </div>
+        </div>
+    </div>
+
 <script>    
+        let selectedBackupForm = null;
+
+        const backupPopup = document.getElementById('backupConfirmPopup');
+        const backupPopupTitle = document.getElementById('backupPopupTitle');
+        const backupPopupMessage = document.getElementById('backupPopupMessage');
+        const backupPopupConfirm = document.getElementById('backupPopupConfirm');
+        const backupPopupCancel = document.getElementById('backupPopupCancel');
+
+        document.querySelectorAll('.backup-confirm-form').forEach(form => {
+            form.addEventListener('submit', function (event) {
+                event.preventDefault();
+
+                selectedBackupForm = this;
+                backupPopupTitle.textContent = this.dataset.title;
+                backupPopupMessage.textContent = this.dataset.message;
+                backupPopupConfirm.textContent =
+                    this.dataset.action === 'delete' ? 'Delete' : 'Restore';
+
+                backupPopupConfirm.classList.toggle(
+                    'danger',
+                    this.dataset.action === 'delete'
+                );
+                backupPopup.classList.add('show');
+            });
+        });
+
+        function closeBackupPopup() {
+            backupPopup.classList.remove('show');
+            selectedBackupForm = null;
+        }
+
+        backupPopupCancel.addEventListener('click', closeBackupPopup);
+
+        backupPopupConfirm.addEventListener('click', function () {
+            if (selectedBackupForm) {
+                selectedBackupForm.submit();
+            }
+        });
+
+        backupPopup.addEventListener('click', function (event) {
+            if (event.target === backupPopup) {
+                closeBackupPopup();
+            }
+        });
+
+        document.addEventListener('keydown', function (event) {
+            if (event.key === 'Escape' && backupPopup.classList.contains('show')) {
+                closeBackupPopup();
+            }
+        });
+
     function openTab(tabName, button) {
-        // Hide all tab sections
-        const sections = document.querySelectorAll('.tab-content');
-        sections.forEach(section => {
+        const targetSection = document.getElementById(tabName);
+
+        if (!targetSection || !button) {
+            return;
+        }
+
+        document.querySelectorAll('.tab-content').forEach(section => {
             section.classList.remove('active');
         });
-        // Remove active button styling
-        const buttons = document.querySelectorAll('.profile-tab');
-        buttons.forEach(btn => {
-            btn.classList.remove('active');
+
+        document.querySelectorAll('.profile-tab').forEach(tab => {
+            tab.classList.remove('active');
         });
-        // Display selected tab
-        document.getElementById(tabName).classList.add('active');
-        // Highlight selected tab
+
+        targetSection.classList.add('active');
         button.classList.add('active');
+    }
+    // Automatically open Backup tab when redirected after backup
+    document.addEventListener('DOMContentLoaded', function () {
+
+        if (window.location.hash === '#backup') {
+
+            const backupButton = document.querySelector(
+                '.profile-tab[onclick*="backup"]'
+            );
+
+            if (backupButton) {
+                openTab('backup', backupButton);
+            }
+        }
+
+    });
+
+    // Close backup notification
+    function closeNotification() {
+        const notification = document.getElementById('backupNotification');
+
+        if (notification) {
+            notification.remove();
+        }
     }
 </script>
 </body>

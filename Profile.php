@@ -9,7 +9,7 @@ session_start();
   <title>Profile — Haven</title>
   <style>
     :root {
-      --bg: #0c0a0d;
+      --bg: #f7f8f9;
       --surface: #151118;
       --surface-2: #1d1722;
       --border: rgba(255, 255, 255, 0.1);
@@ -24,7 +24,7 @@ session_start();
 
     body {
       font-family: 'Geneva', -apple-system, Verdana, Geneva, Tahoma, sans-serif;
-      background: radial-gradient(circle at 50% 0%, #24111a 0%, var(--bg) 55%);
+      background: #f7f8f9;
       color: var(--text);
       min-height: 100vh;
       line-height: 1.5;
@@ -228,7 +228,7 @@ session_start();
 </head>
 <body>
   <nav class="navbar">
-    <a class="brand" href="<?= (($_SESSION['account_type'] ?? '') === 'client') ? 'client_dashboard.php' : ((($_SESSION['account_type'] ?? '') === 'agent') ? 'agent_dashboard.php' : 'index.php') ?>">BALAY</a>
+    <a class="brand" href="<?= (($_SESSION['account_type'] ?? '') === 'client') ? 'index.php' : ((($_SESSION['account_type'] ?? '') === 'agent') ? 'agent_dashboard.php' : 'index.php') ?>">BALAY</a>
     <?php include 'link.php'; ?>
   </nav>
 

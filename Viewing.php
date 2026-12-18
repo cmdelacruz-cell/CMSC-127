@@ -23,6 +23,17 @@ if (!$is_client && !$is_agent) {
 
 $edit_data = null;
 $error_msg = "";
+$success_msg = "";
+
+if (isset($_GET['msg'])) {
+    if ($_GET['msg'] === 'added') {
+        $success_msg = 'Viewing scheduled successfully!';
+    } elseif ($_GET['msg'] === 'updated') {
+        $success_msg = 'Viewing updated successfully!';
+    } elseif ($_GET['msg'] === 'deleted') {
+        $success_msg = 'Viewing deleted successfully!';
+    }
+}
 
 
 // search funcion(links the client's name from another table to the viewing table)
@@ -243,8 +254,8 @@ if (isset($_POST['update'])) {
 }
 
 // delete function
-if (isset($_GET['delete'])) {
-    $id = $_GET['delete'];
+if (isset($_POST['delete_viewing']) || isset($_GET['delete'])) {
+    $id = (int) ($_POST['delete_viewing'] ?? $_GET['delete']);
     $sql = "DELETE FROM viewings WHERE viewing_id = ?";
     if ($is_client) {
         $sql .= " AND client_id = ?";
@@ -353,7 +364,7 @@ mysqli_stmt_close($stmt);
   <title>Viewing Appointment</title>
   <style>
     :root {
-      --bg: #f5f0e6;
+      --bg: #f7f8f9;
        --surface: #fffdf8;
             --surface-2: #f4eee3;
             --border: #e3d8c7;
@@ -430,6 +441,115 @@ mysqli_stmt_close($stmt);
       background: var(--accent-soft);
       border: 1px solid rgba(189, 171, 175, 0.35);
       color: #fda4af;
+    }
+
+    .popup-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.45);
+      justify-content: center;
+      align-items: center;
+      z-index: 9999;
+      padding: 20px;
+    }
+
+    .popup-overlay.show {
+      display: flex;
+    }
+
+    .popup-box {
+      background: #fffdf8;
+      width: 100%;
+      max-width: 420px;
+      padding: 30px;
+      border-radius: 16px;
+      text-align: center;
+      box-shadow: 0 8px 30px rgba(0, 0, 0, 0.15);
+      animation: popupFade 0.2s ease;
+    }
+
+    .popup-box h3 {
+      color: #3e352b;
+      margin-bottom: 10px;
+    }
+
+    .popup-box p {
+      color: #887b6c;
+      font-size: 14px;
+      margin-bottom: 22px;
+    }
+
+    .popup-actions {
+      display: flex;
+      justify-content: center;
+      gap: 10px;
+    }
+
+    .popup-actions button {
+      padding: 10px 20px;
+      border-radius: 8px;
+      border: none;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .popup-cancel {
+      background: #eee5d7;
+      color: #6f5a42;
+    }
+
+    .popup-confirm {
+      background: #b94a48;
+      color: white;
+    }
+
+    .popup-confirm:hover {
+      background: #963b39;
+    }
+
+    .toast-notification {
+      position: fixed;
+      top: 25px;
+      right: 25px;
+      min-width: 300px;
+      max-width: calc(100% - 40px);
+      padding: 16px 20px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      z-index: 10000;
+      box-shadow: 0 5px 20px rgba(0, 0, 0, 0.12);
+      animation: popupFade 0.3s ease;
+    }
+
+    .toast-notification.success {
+      background: #e5f3e8;
+      border: 1px solid #b7d9bd;
+      color: #286638;
+    }
+
+    .toast-notification button {
+      margin-left: auto;
+      border: none;
+      background: none;
+      font-size: 20px;
+      cursor: pointer;
+      color: inherit;
+    }
+
+    @keyframes popupFade {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @media (max-width: 480px) {
+      .toast-notification {
+        left: 20px;
+        right: 20px;
+        min-width: auto;
+      }
     }
 
 
@@ -640,7 +760,7 @@ mysqli_stmt_close($stmt);
 </head>
 <body>
   <nav class="navbar">
-    <a class="brand" href="<?= (($_SESSION['account_type'] ?? '') === 'client') ? 'client_dashboard.php' : ((($_SESSION['account_type'] ?? '') === 'agent') ? 'agent_dashboard.php' : 'index.php') ?>">BALAY</a>
+    <a class="brand" href="<?= (($_SESSION['account_type'] ?? '') === 'client') ? 'index.php' : ((($_SESSION['account_type'] ?? '') === 'agent') ? 'agent_dashboard.php' : 'index.php') ?>">BALAY</a>
     <?php include 'link.php'; ?>
   </nav>
 
@@ -849,9 +969,20 @@ mysqli_stmt_close($stmt);
                                     <a href="Viewing.php?edit=<?php echo urlencode($row['viewing_id']); ?>"
                                         class="btn btn-sm btn-edit">Edit</a>
 
-                                    <a href="Viewing.php?delete=<?php echo urlencode($row['viewing_id']); ?>"
-                                        class="btn btn-sm btn-delete"
-                                        onclick="return confirm('Delete this viewing?');">Delete</a>
+                                    <?php if ($is_client): ?>
+                                        <form method="POST" action="Viewing.php" class="confirm-viewing-delete"
+                                            data-title="Delete Viewing?"
+                                            data-message="Are you sure you want to permanently delete viewing #<?= htmlspecialchars($row['viewing_id']) ?>?"
+                                            style="display:inline;">
+                                            <input type="hidden" name="delete_viewing"
+                                                value="<?= (int) $row['viewing_id'] ?>">
+                                            <button type="submit" class="btn btn-sm btn-delete">Delete</button>
+                                        </form>
+                                    <?php else: ?>
+                                        <a href="Viewing.php?delete=<?php echo urlencode($row['viewing_id']); ?>"
+                                            class="btn btn-sm btn-delete"
+                                            onclick="return confirm('Delete this viewing?');">Delete</a>
+                                    <?php endif; ?>
                                 </td>
                             </tr>
                         <?php endforeach; ?>
@@ -873,5 +1004,75 @@ mysqli_stmt_close($stmt);
 </div>
 </section>
   </main>
+
+  <?php if ($is_client): ?>
+  <div class="popup-overlay" id="confirmViewingPopup">
+    <div class="popup-box">
+      <h3 id="confirmViewingTitle">Delete Viewing?</h3>
+      <p id="confirmViewingMessage">Are you sure you want to continue?</p>
+      <div class="popup-actions">
+        <button type="button" class="popup-cancel" onclick="closeViewingPopup()">Cancel</button>
+        <button type="button" class="popup-confirm" id="confirmViewingButton">Delete</button>
+      </div>
+    </div>
+  </div>
+  <?php endif; ?>
+
+  <?php if ($success_msg !== ''): ?>
+  <div class="toast-notification success" id="toastNotification" role="status">
+    <span class="toast-icon">✓</span>
+    <span><?= htmlspecialchars($success_msg) ?></span>
+    <button type="button" onclick="closeViewingToast()" aria-label="Close notification">&times;</button>
+  </div>
+  <?php endif; ?>
+
+  <script>
+    let selectedViewingDeleteForm = null;
+    const confirmViewingPopup = document.getElementById('confirmViewingPopup');
+    const confirmViewingButton = document.getElementById('confirmViewingButton');
+
+    if (confirmViewingPopup) {
+      document.querySelectorAll('.confirm-viewing-delete').forEach(form => {
+        form.addEventListener('submit', function (event) {
+          event.preventDefault();
+          selectedViewingDeleteForm = this;
+          document.getElementById('confirmViewingTitle').textContent = this.dataset.title;
+          document.getElementById('confirmViewingMessage').textContent = this.dataset.message;
+          confirmViewingPopup.classList.add('show');
+        });
+      });
+
+      confirmViewingButton.addEventListener('click', function () {
+        if (selectedViewingDeleteForm) {
+          selectedViewingDeleteForm.submit();
+        }
+      });
+
+      confirmViewingPopup.addEventListener('click', function (event) {
+        if (event.target === confirmViewingPopup) {
+          closeViewingPopup();
+        }
+      });
+    }
+
+    function closeViewingPopup() {
+      if (confirmViewingPopup) {
+        confirmViewingPopup.classList.remove('show');
+      }
+      selectedViewingDeleteForm = null;
+    }
+
+    function closeViewingToast() {
+      const toast = document.getElementById('toastNotification');
+      if (toast) {
+        toast.remove();
+      }
+    }
+
+    const viewingToast = document.getElementById('toastNotification');
+    if (viewingToast) {
+      setTimeout(closeViewingToast, 4000);
+    }
+  </script>
 </body>
 </html>

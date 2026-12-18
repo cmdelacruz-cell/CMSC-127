@@ -300,10 +300,14 @@ function formatPeso($amount) {
             padding: 0 18px;
             border: 0 !important;
             border-radius: 999px;
-            background: #20242a !important;
+            background: #8b7355 !important;
             color: #fff !important;
             cursor: pointer;
             font-weight: 700;
+        }
+
+        .filter-submit:hover {
+            background: #6f5a42 !important;
         }
 
         .quick-filters {
@@ -325,8 +329,8 @@ function formatPeso($amount) {
         }
 
         .quick-filters a.active {
-            background: #20242a;
-            border-color: #20242a;
+            background: #8b7355;
+            border-color: #8b7355;
             color: #fff;
         }
 
@@ -644,7 +648,7 @@ function formatPeso($amount) {
 </head>
 <body>
     <nav class="navbar">
-        <a class="brand" href="client_dashboard.php">BALAY</a>
+        <a class="brand" href="index.php">BALAY</a>
         <?php include 'link.php'; ?>
     </nav>
 

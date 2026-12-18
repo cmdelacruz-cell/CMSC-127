@@ -236,7 +236,7 @@ if (strtolower($client_type) === 'exclusive') {
 </head>
 <body>
     <nav class="navbar">
-        <a class="brand" href="client_dashboard.php">BALAY</a>
+        <a class="brand" href="index.php">BALAY</a>
         <?php include 'link.php'; ?>
     </nav>
 

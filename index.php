@@ -16,10 +16,6 @@
   <title>Home — Search &amp; Explore</title>
   <style>
     :root {
-      background-image: url('BACKDROP.png');
-      background-repeat: no-repeat;
-      background-attachment: fixed;
-      background-size: cover;
       --card-white: #ffffff;
       --accent-start: #ea2252;
       --accent-end: #b80f39;
@@ -36,13 +32,29 @@
       padding: 0;
     }
 
+    html,
+    body,
+    body.index-page {
+      background-color: transparent !important;
+    }
+
     body {
       min-height: 100vh;
       display: flex;
       flex-direction: column;
       font-family: 'Geneva', -apple-system, Verdana, Geneva, Tahoma, sans-serif;
-      background: radial-gradient(circle at 50% 0%, #24111a 0%, var(--bg-stage) 55%);
+      background: transparent !important;
       color: var(--text-light);
+    }
+
+    body.index-page {
+      background: transparent !important;
+    }
+
+    .navbar,
+    .main-stage {
+      position: relative;
+      z-index: 1;
     }
 
     .site-header {
@@ -141,6 +153,18 @@
       justify-content: center;
       padding: 48px 24px 64px;
       text-align: center;
+      background: transparent;
+    }
+
+    body.index-page::before {
+      content: "";
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      background-image: url('Assets/BALAY.png?v=5');
+      background-repeat: no-repeat;
+      background-position: center center;
+      background-size: cover;
     }
 
     .hero-pill {
@@ -282,9 +306,9 @@
       }
     }
   </style>
-  <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="app.css?v=5">
 </head>
-<body>
+<body class="index-page">
   <nav class="navbar">
     <?php
       $brand_page = 'index.php';
@@ -292,7 +316,7 @@
         if ($_SESSION['account_type'] === 'agent') {
           $brand_page = 'agent_dashboard.php';
         } elseif ($_SESSION['account_type'] === 'client') {
-          $brand_page = 'client_dashboard.php';
+          $brand_page = 'index.php';
         }
       }
     ?>
@@ -305,7 +329,8 @@
     <p class="subtitle">
     </p>
 
-    <form id="search-form" class="search-box" role="search" action="Listings.php" method="get">
+    <form id="search-form" class="search-box" role="search" action="Listings.php?return=index.php" method="get"
+      style="margin: 0; display: flex; gap: 0.5rem; padding: 0; border: 0; background: transparent; box-shadow: none;">
       <input
         id="search-input"
         type="search"
@@ -313,8 +338,10 @@
         placeholder="Search by location or ID"
         aria-label="Search by location or ID"
         autocomplete="off"
+        style="flex: 1; min-width: 0; padding: 0.75rem 1rem; border: 1px solid var(--border); border-radius: 8px;"
       />
-      <button type="submit" class="search-btn">Search</button>
+      <button type="submit" class="search-btn"
+        style="padding: 0.75rem 1.25rem; border: 0; border-radius: 8px; background: var(--accent); color: white; cursor: pointer;">Search</button>
     </form>
 
 

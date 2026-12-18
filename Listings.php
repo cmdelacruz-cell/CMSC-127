@@ -6,6 +6,16 @@
         && ($_SESSION['account_type'] ?? '') === 'agent'
     ) ? (int) $_SESSION['user_id'] : 0;
     $can_add_listing = $agent_id > 0;
+    $is_client = ($_SESSION['account_type'] ?? '') === 'client';
+    $allowed_return_pages = [
+        'index.php',
+        'client_dashboard.php',
+        'agent_dashboard.php',
+        'Listings.php'
+    ];
+    $return_page = in_array($_GET['return'] ?? '', $allowed_return_pages, true)
+        ? $_GET['return']
+        : 'Listings.php';
 
     $conn = new mysqli('127.0.0.1', 'root', '', 'realestate_db');
     if ($conn->connect_error) {
@@ -209,7 +219,7 @@
         <title>Listings - BALAY</title>
         <style>
             :root{
-                --bg: #0c0a0d;
+                --bg: #f7f8f9;
                 --surface: #151118;
                 --surface-2: #1d1722;
                 --border: rgba(255, 255, 255, 0.1);
@@ -223,7 +233,7 @@
             * { box-sizing: border-box; margin: 0; padding: 0; }
 
             body{
-                background: radial-gradient(circle at 50% 0%, #24111a 0%, var(--bg) 55%);
+                background: #f7f8f9;
                 color: var(--text);
                 min-height: 100vh;
                 line-height: 1.5;
@@ -446,7 +456,7 @@
     </head>
     <body>
         <nav class="navbar">
-            <a class="brand" href="<?= (($_SESSION['account_type'] ?? '') === 'client') ? 'client_dashboard.php' : ((($_SESSION['account_type'] ?? '') === 'agent') ? 'agent_dashboard.php' : 'index.php') ?>">
+            <a class="brand" href="<?= (($_SESSION['account_type'] ?? '') === 'client') ? 'index.php' : ((($_SESSION['account_type'] ?? '') === 'agent') ? 'agent_dashboard.php' : 'index.php') ?>">
                 <span>BALAY</span>
             </a>
             <?php include 'link.php'; ?>
@@ -459,7 +469,7 @@
                     <?= htmlspecialchars($listing_success) ?>
                 </p>
             <?php endif; ?>
-            <form action="Listings.php" method="get" role="search" style="margin: 1rem 0; display: flex; gap: 0.5rem;">
+            <form action="Listings.php<?= $return_page !== 'Listings.php' ? '?return=' . urlencode($return_page) : '' ?>" method="get" role="search" style="margin: 1rem 0; display: flex; gap: 0.5rem;">
                 <input
                     type="search"
                     name="q"
@@ -486,7 +496,7 @@
                     }
                     echo "</div>";
                     echo "<div class='info'>";
-                    echo "<a class='gotoproperty' href='listing-indiv.php?property_id=" . (int) $row['property_id'] . "'>View details</a>";
+                    echo "<a class='gotoproperty' href='listing-indiv.php?property_id=" . (int) $row['property_id'] . "&return=" . urlencode($return_page) . "'>View details</a>";
                     echo "<h3 class='property'>" . htmlspecialchars($row['property_type']) . " Property, " . htmlspecialchars($row['city']) . ", St. " . htmlspecialchars($row['street_number']) . "</h3>";
                     echo "<p class='details'>Listing ID: " . htmlspecialchars($row['listing_id']) . "</p>";
                     echo "<p class='details'>Agent ID: " . htmlspecialchars($row['agent_id']) . "</p>";
@@ -500,12 +510,13 @@
             }
             ?>
 
-            <span class="pill">Offer someone's next home</span>
-            <h1>List an Offer</h1>
+            <?php if (!$is_client): ?>
+                <span class="pill">Offer someone's next home</span>
+                <h1>List an Offer</h1>
 
-            <?php if ($can_add_listing): ?>
-            <div class="grid">
-                <section class="card">
+                <?php if ($can_add_listing): ?>
+                <div class="grid">
+                    <section class="card">
                     <?php echo $message; ?>
                     <h2>Add New Listing</h2>
                     <form method="POST" action="Listings.php" enctype="multipart/form-data">
@@ -602,12 +613,13 @@
                     </form>
                 </section>
             </div>
-            <?php else: ?>
-            <div class="grid">
-                <section class="card">
-                    <?php echo $message ?: "<p>Please <a href='loginpage.php' style='color: #e11d48;'>log in as an agent</a> to add a listing.</p>"; ?>
-                </section>
-            </div>
+                <?php else: ?>
+                <div class="grid">
+                    <section class="card">
+                        <?php echo $message ?: "<p>Please <a href='loginpage.php' style='color: #e11d48;'>log in as an agent</a> to add a listing.</p>"; ?>
+                    </section>
+                </div>
+                <?php endif; ?>
             <?php endif; ?>
         </main>
     </body>

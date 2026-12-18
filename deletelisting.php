@@ -100,7 +100,7 @@
         <title>Listings - BALAY</title>
         <style>
             :root {
-      --bg: #f5f0e6;
+      --bg: #f7f8f9;
        --surface: #fffdf8;
             --surface-2: #f4eee3;
             --border: #e3d8c7;
@@ -114,7 +114,7 @@
             * { box-sizing: border-box; margin: 0; padding: 0; }
 
             body{
-                background: radial-gradient(circle at 50% 0%, #24111a 0%, var(--bg) 55%);
+                background: #f7f8f9;
                 color: var(--text);
                 min-height: 100vh;
                 line-height: 1.5;
@@ -323,7 +323,7 @@
     </head>
     <body>
         <nav class="navbar">
-            <a class="brand" href="<?= (($_SESSION['account_type'] ?? '') === 'client') ? 'client_dashboard.php' : ((($_SESSION['account_type'] ?? '') === 'agent') ? 'agent_dashboard.php' : 'index.php') ?>">BALAY</a>
+            <a class="brand" href="<?= (($_SESSION['account_type'] ?? '') === 'client') ? 'index.php' : ((($_SESSION['account_type'] ?? '') === 'agent') ? 'agent_dashboard.php' : 'index.php') ?>">BALAY</a>
             <?php include 'link.php'; ?>
         </nav>
 

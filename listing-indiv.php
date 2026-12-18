@@ -37,6 +37,20 @@
         unset($_SESSION['listing_success']);
     }
 
+    $allowed_return_pages = [
+        'index.php',
+        'client_dashboard.php',
+        'agent_dashboard.php',
+        'Listings.php'
+    ];
+    $return_page = in_array($_GET['return'] ?? '', $allowed_return_pages, true)
+        ? $_GET['return']
+        : (
+            $account_type === 'client'
+                ? 'client_dashboard.php'
+                : ($account_type === 'agent' ? 'agent_dashboard.php' : 'index.php')
+        );
+
 ?>
 
 <!DOCTYPE html>
@@ -47,7 +61,7 @@
         <title>Listings - BALAY</title>
         <style>
             :root{
-                --bg: #0c0a0d;
+                --bg: #f7f8f9;
                 --surface: #151118;
                 --surface-2: #1d1722;
                 --border: rgba(255, 255, 255, 0.1);
@@ -62,7 +76,7 @@
             * { box-sizing: border-box; margin: 0; padding: 0; }
 
             body{
-                background: radial-gradient(circle at 50% 0%, #24111a 0%, var(--bg) 55%);
+                background: #f7f8f9;
                 color: var(--text);
                 min-height: 100vh;
                 line-height: 1.5;
@@ -347,7 +361,7 @@
     </head>
     <body>
         <nav class="navbar">
-            <a class="brand" href="<?= (($_SESSION['account_type'] ?? '') === 'client') ? 'client_dashboard.php' : ((($_SESSION['account_type'] ?? '') === 'agent') ? 'agent_dashboard.php' : 'index.php') ?>">
+            <a class="brand" href="<?= (($_SESSION['account_type'] ?? '') === 'client') ? 'index.php' : ((($_SESSION['account_type'] ?? '') === 'agent') ? 'agent_dashboard.php' : 'index.php') ?>">
                 <span>BALAY</span>
             </a>
             <?php include 'link.php'; ?>
@@ -379,5 +393,5 @@
                 <span class="bluepill"><a href="editlisting.php?property_id=<?php echo $speclist['property_id']; ?>">Edit Listing</a></span>
                 <span class="redpill"><a href="deletelisting.php?property_id=<?php echo (int) $speclist['property_id']; ?>">Delete Listing</a></span>
             <?php endif; ?>
-            <span class="redpill"><a href="Listings.php">Close</a></span>
+            <span class="redpill"><a href="<?= htmlspecialchars($return_page) ?>">Close</a></span>
             

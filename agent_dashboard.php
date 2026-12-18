@@ -138,7 +138,7 @@ function peso($amount) {
     <title>Agent Dashboard - BALAY</title>
     <style>
         :root {
-            --bg: #f5f0e6;
+            --bg: #f7f8f9;
             --surface: #fffdf8;
             --surface-2: #f4eee3;
             --border: #e3d8c7;
@@ -153,7 +153,7 @@ function peso($amount) {
 
         body {
             min-height: 100vh;
-            background: var(--bg);
+            background: #f7f8f9;
             color: var(--text);
             font-family: 'Inter', serif;
             line-height: 1.5;

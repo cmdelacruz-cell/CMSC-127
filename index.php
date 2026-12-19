@@ -161,7 +161,7 @@
       position: fixed;
       inset: 0;
       z-index: 0;
-      background-image: url('Assets/BALAY.png?v=5');
+      background-image: url('Assets/Backdrop.png?v=5');
       background-repeat: no-repeat;
       background-position: center center;
       background-size: cover;

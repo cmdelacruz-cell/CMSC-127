@@ -849,48 +849,57 @@ function formatPeso($amount) {
         </div>
     <?php endif; ?>
 
-    <script>
+    <script>       
         const schedulePopup = document.getElementById('scheduleViewingPopup');
         const viewingResultPopup =
             document.getElementById('viewingResultPopup');
         const viewingResultClose =
             document.getElementById('viewingResultClose');
-        const scheduleListingId = document.getElementById('scheduleListingId');
-        const schedulePropertyName = document.getElementById('schedulePropertyName');
-        const schedulePopupCancel = document.getElementById('schedulePopupCancel');
+        const scheduleListingId =
+            document.getElementById('scheduleListingId');
+        const schedulePropertyName =
+            document.getElementById('schedulePropertyName');
+        const schedulePopupCancel =
+            document.getElementById('schedulePopupCancel');
 
+        // Open schedule viewing popup
         document.querySelectorAll('.schedule-viewing-btn').forEach(button => {
             button.addEventListener('click', function () {
                 scheduleListingId.value = this.dataset.listingId;
+
                 schedulePropertyName.textContent =
                     'Schedule viewing for ' + this.dataset.propertyName;
+
                 schedulePopup.showModal();
             });
         });
 
-        schedulePopupCancel.addEventListener('click', () => schedulePopup.close());
+        // Close schedule popup
+        schedulePopupCancel.addEventListener('click', () => {
+            schedulePopup.close();
+        });
 
+        // Close when clicking outside
         schedulePopup.addEventListener('click', function (event) {
             if (event.target === schedulePopup) {
                 schedulePopup.close();
             }
         });
 
-        if (viewingResultPopup) {
-            if (schedulePopup && schedulePopup.open) {
-                schedulePopup.close();
-            }
+        // Close success/error popup and return to dashboard
+        if (viewingResultPopup && viewingResultClose) {
 
             viewingResultClose.addEventListener('click', function () {
-                viewingResultPopup.classList.remove('show');
+                window.location.href = 'client_dashboard.php';
             });
 
             viewingResultPopup.addEventListener('click', function (event) {
                 if (event.target === viewingResultPopup) {
-                    viewingResultPopup.classList.remove('show');
+                    window.location.href = 'client_dashboard.php';
                 }
             });
         }
+
     </script>
 </body>
 </html>

@@ -357,7 +357,7 @@
             }
 
     </style>
-        <link rel="stylesheet" href="app.css">
+        <link rel="stylesheet" href="css/app.css">
     </head>
     <body>
         <nav class="navbar">

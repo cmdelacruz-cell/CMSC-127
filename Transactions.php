@@ -599,7 +599,7 @@ $transactions = mysqli_fetch_all($trans_res, MYSQLI_ASSOC);
       color: #db2777;
   }
   </style>
-  <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
   <nav class="navbar">

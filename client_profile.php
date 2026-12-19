@@ -231,8 +231,8 @@ if (strtolower($client_type) === 'exclusive') {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Profile - Client</title>
-    <link rel="stylesheet" href="profile.css">
-    <link rel="stylesheet" href="app.css?v=20261218-1">
+    <link rel="stylesheet" href="css/profile.css">
+    <link rel="stylesheet" href="css/app.css?v=20261218-1">
 </head>
 <body>
     <nav class="navbar">

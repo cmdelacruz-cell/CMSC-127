@@ -306,7 +306,7 @@
       }
     }
   </style>
-  <link rel="stylesheet" href="app.css?v=5">
+  <link rel="stylesheet" href="css/app.css?v=5">
 </head>
 <body class="index-page">
   <nav class="navbar">

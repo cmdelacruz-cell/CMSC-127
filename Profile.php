@@ -224,7 +224,7 @@ session_start();
     .pref-key { color: var(--muted); }
     .pref-val { font-weight: 600; }
   </style>
-  <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
   <nav class="navbar">

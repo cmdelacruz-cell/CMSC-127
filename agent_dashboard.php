@@ -349,7 +349,7 @@ function peso($amount) {
             .dashboard-header { align-items: flex-start; }
         }
     </style>
-    <link rel="stylesheet" href="app.css">
+    <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
     <nav class="navbar">

@@ -192,8 +192,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Profile — Agent</title>
-  <link rel="stylesheet" href="profile.css">
-  <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="css/profile.css">
+  <link rel="stylesheet" href="css/app.css">
 </head>
 
 <body>

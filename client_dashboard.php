@@ -209,7 +209,7 @@ function formatPeso($amount) {
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Client Dashboard - BALAY</title>
-    <link rel="stylesheet" href="app.css">
+    <link rel="stylesheet" href="css/app.css">
     <style>
         body {
             background: #f7f8f9 !important;

@@ -325,10 +325,6 @@
   </nav>
 
   <main class="main-stage">
-    <h1>Looking for your new <i>home</i>?</h1>
-    <p class="subtitle">
-    </p>
-
     <form id="search-form" class="search-box" role="search" action="Listings.php?return=index.php" method="get"
       style="margin: 0; display: flex; gap: 0.5rem; padding: 0; border: 0; background: transparent; box-shadow: none;">
       <input

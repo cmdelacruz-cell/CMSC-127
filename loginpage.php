@@ -47,14 +47,6 @@
           <option value="agent">Agent</option>
           <option value="client">Client</option>
       </select>
-
-      <!--Client Type Field-->    
-    <select id="client_type" type="text" name="client_type" placeholder="Client Type" style="display:none;">
-      <option value="" disabled selected>Select Account Type</option>
-      <option value="exclusive">Exclusive</option>
-      <option value="non-exclusive">Non-Exclusive</option>
-    </select>
-
     <input type="password" name="password"
       placeholder="Password (minimum 8 characters)" minlength="8" required />
     <button class="btn-primary" type="submit" name="signup">Sign Up</button>
